@@ -18,12 +18,17 @@
 <button class="noprint" onclick="print()" style="font:600 16px Poppins;padding:12px 20px;border-radius:20px;border:0;background:#E8467C;color:#fff">🖨 Print</button>
 <div class="pg">
   <h1>Colour-to-Life · My Vesak Lantern</h1>
-  <p>Colour all 6 panels, and the patterns too: they appear on your 3D lantern! Keep the thick black border clean.</p>
+  <p>Colour the panels, cones, frills and tails: they all appear on your 3D lantern! Keep the thick black border clean.</p>
   <!-- Layout must match colour-life.html: outer border = square, hexagon centre (0.5, 0.45), radius 0.33 -->
-  <svg viewBox="0 0 1000 1000" id="s"></svg>
+  <canvas id="s" width="2400" height="2400" style="width:180mm;height:180mm"></canvas>
   <p>Name of our lantern: ______________________</p>
 </div>
 <script src="lantern-art.js"></script>
-<script>document.getElementById('s').innerHTML = lanternSVG();</script>
+<script src="sheet-marks.js"></script>
+<script>
+const c = document.getElementById('s'), g = c.getContext('2d'), S = c.width;
+g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.lineWidth = 0.04 * S; g.strokeStyle = '#000'; g.strokeRect(0.02 * S, 0.02 * S, 0.96 * S, 0.96 * S);
+drawLantern(g, S, 'outline'); drawMarks(g, S, 1);
+</script>
 </body>
 </html>

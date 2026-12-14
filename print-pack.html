@@ -85,8 +85,17 @@
 <script src="characters.js"></script>
 <script src="beat-grid.js"></script>
 <script src="lantern-art.js"></script>
+<script src="sheet-marks.js"></script>
+<script src="vendor/qrcode.min.js"></script>
 <script>
 const LOGO = 'img/quantum-plus.png';
+const APP_URL = 'https://harisshienee.github.io/quantum-plus-make-it/';
+const APP_PAGE = { 16: 'draw-game.html', 17: 'code-tuktuk.html', 18: 'colour-life.html', 19: 'paper-app.html', 20: 'beat-board.html' };
+function qr(url, mm) {
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }).replace('<svg ', `<svg style="width:${mm}mm;height:${mm}mm;display:block" `);
+}
+const qrLine = (left) => `<div class="line" style="display:flex;align-items:center;justify-content:center;gap:8mm">${left}<span style="display:flex;align-items:center;gap:2.5mm;font-size:9pt">${qr(APP_URL + 'colour-life.html', 17)}Scan to open<br>the app</span></div>`;
 const APPS = {
   16: { emoji: '🎮', title: 'Draw-Your-Game', tag: 'Draw a level on paper. Then play it.', col: '#0084C0',
     need: ['Level design sheet', '4 markers: black, red, blue, green', 'Tablet'],
@@ -147,7 +156,8 @@ const TRI = {
             ['🖍️🎨', 'Colour it your way', 'ඔබ කැමති ලෙස වර්ණ කරන්න', 'உங்கள் விருப்பப்படி வண்ணம் தீட்டுங்கள்'],
             ['📱📷', 'Scan it with the tablet', 'ටැබ්ලටයෙන් ස්කෑන් කරන්න', 'டேப்லெட்டால் ஸ்கேன் செய்யுங்கள்'],
             ['✨👆', 'It comes alive! Tap it', 'එය ජීවමාන වේ! ස්පර්ශ කරන්න', 'அது உயிர் பெறும்! தொடுங்கள்']],
-    tip: ['Flat sheet, good light, whole frame.', 'පත්‍රය පැතලිව, හොඳ ආලෝකය, මුළු රාමුවම.', 'தாள் தட்டையாக, நல்ல வெளிச்சம், முழுச் சட்டகம்.'] },
+    time: ['1 min pick · 7 min colour · 1 min scan · 1 min play', 'තෝරන්න 1 · වර්ණ 7 · ස්කෑන් 1 · සෙල්ලම් 1 (මිනිත්තු)', 'தேர்வு 1 · வண்ணம் 7 · ஸ்கேன் 1 · விளையாட்டு 1 (நிமிடம்)'],
+    tip: ['Flat sheet, good light, whole frame. The app finds the character by itself.', 'පත්‍රය පැතලිව, හොඳ ආලෝකය, මුළු රාමුවම. යෙදුම චරිතය සොයා ගනී.', 'தாள் தட்டையாக, நல்ல வெளிச்சம், முழுச் சட்டகம். செயலி கதாபாத்திரத்தைத் தானே கண்டுபிடிக்கும்.'] },
   19: { si: 'කඩදාසියෙන් යෙදුමක් සාදන්න', ta: 'காகிதத்தில் செயலி உருவாக்குங்கள்',
     need: [['📄', 'Phone sheet', 'දුරකථන පත්‍රය', 'தொலைபேசித் தாள்'], ['✏️', 'Pencil', 'පැන්සල', 'பென்சில்'], ['📱', 'Tablet', 'ටැබ්ලටය', 'டேப்லெட்']],
     steps: [['💡🚌', 'Pick a problem to solve', 'විසඳීමට ගැටලුවක් තෝරන්න', 'தீர்க்க ஒரு பிரச்சினையைத் தேர்வு செய்யுங்கள்'],
@@ -175,7 +185,8 @@ function card(n) {
   return page(n, `<div class="hero" style="background:${a.col}"><div class="em">${a.emoji}</div><div class="tri"><div class="no">${n} · 👥 2 · ⏱ 10 min</div><h1>${a.title}</h1><span class="si">${t.si}</span><span class="ta">${t.ta}</span></div></div>
     <div class="icons">${t.need.map(([i, en, si, ta]) => `<div><i>${i}</i><span class="tri"><b>${en}</b><span class="si">${si}</span><span class="ta">${ta}</span></span></div>`).join('')}</div>
     <div class="vsteps">${t.steps.map(([pic, en, si, ta], i) => `<div class="vs"><div class="n" style="background:${a.col}">${i + 1}</div><div class="pic">${pic}</div>${tri(en, si, ta)}</div>`).join('')}</div>
-    <div class="vtip"><i>💡</i><div><b>${t.tip[0]}</b><span class="si">${t.tip[1]}</span><span class="ta">${t.tip[2]}</span></div></div>`);
+    ${t.time ? `<div class="icons" style="margin-top:3mm"><div style="background:#E7F6EC"><i>⏱</i><span class="tri"><b>${t.time[0]}</b><span class="si">${t.time[1]}</span><span class="ta">${t.time[2]}</span></span></div></div>` : ''}
+    <div class="vtip"><i>💡</i><div style="flex:1"><b>${t.tip[0]}</b><span class="si">${t.tip[1]}</span><span class="ta">${t.tip[2]}</span></div><div style="text-align:center;font-size:7.5pt;font-weight:600">${qr(APP_URL + APP_PAGE[n], 20)}App ${n}</div></div>`);
 }
 const SET = new URLSearchParams(location.search).get('set'), BW = SET === 'sheets';
 const plain = t => BW ? t.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s{2,}/g, ' ').trim() : t;   // no colour emoji in B/W
@@ -196,9 +207,9 @@ const queue = [];
 // ---- 16: level design sheet (the app reads only the inside of the black frame)
 const levelSheet = () => canvasSheet(16, 'My game level', 'Draw your maze inside the black frame with thick markers. You start at the grey arrow (top-left). Keep the frame clean.', (g, S) => {
   border(g, S);
-  g.fillStyle = '#d9d9d9';
+  g.fillStyle = '#a8a8a8';
   for (let i = 1; i < 24; i++) for (let j = 1; j < 24; j++) { g.beginPath(); g.arc((0.06 + 0.88 * i / 24) * S, (0.06 + 0.88 * j / 24) * S, 0.0025 * S, 0, 7); g.fill(); }
-  g.fillStyle = '#c9c9c9'; g.beginPath(); g.moveTo(0.075 * S, 0.075 * S); g.lineTo(0.115 * S, 0.09 * S); g.lineTo(0.09 * S, 0.115 * S); g.closePath(); g.fill();   // start arrow, no words
+  g.fillStyle = '#8c8c8c'; g.beginPath(); g.moveTo(0.075 * S, 0.075 * S); g.lineTo(0.115 * S, 0.09 * S); g.lineTo(0.09 * S, 0.115 * S); g.closePath(); g.fill();   // start arrow, no words
 }, `<div class="key">${BW ? '<span>Black marker = wall</span><span>Red = lava</span><span>Blue = water</span><span>Green = goal</span>' : '<span><i style="background:#111"></i>Wall</span><span><i style="background:#E5484D"></i>Lava</span><span><i style="background:#0084C0"></i>Water</span><span><i style="background:#6EBE20"></i>Goal</span>'}</div>
    <div class="line">Level name: ______________________ &nbsp; Designers: ______________________</div>`);
 
@@ -221,11 +232,11 @@ const codePlan = () => page(17, `<div class="kick" style="color:${APPS[17].col}"
   <div class="need">${['▶ Forward 1-5', '↰ Turn left', '↱ Turn right', '🔁 Repeat × n', '📯 Honk (moves the cow)', '🚦 Wait for green'].map(x => `<span>${plain(x)}</span>`).join('')}</div>`);
 
 // ---- 18: all colouring sheets
-const lanternSheet = () => page(18, `<div class="kick" style="color:${APPS[18].col}">Project 18 · Colour-to-Life AR</div><h1>${plain('🏮 My Vesak Lantern')}</h1>
+const lanternSheet = () => (queue.push(() => { const c = document.getElementById('lanC'), g = c.getContext('2d'); border(g, c.width); drawLantern(g, c.width, 'outline'); drawMarks(g, c.width, 1); if (BW) greyCanvas(c); }), page(18, `<div class="kick" style="color:${APPS[18].col}">Project 18 · Colour-to-Life AR</div><h1>${plain('🏮 My Vesak Lantern')}</h1>
   <p class="sub">Colour all 6 panels and the patterns: they all appear on your 3D lantern! Keep the thick black border clean.</p>
-  <svg class="sheet" viewBox="0 0 1000 1000">${lanternSVG()}</svg><div class="line">Our lantern's name: ______________________</div>`);
+  <canvas class="sheet" id="lanC" width="2000" height="2000"></canvas>${qrLine("Our lantern's name: ______________________")}`));
 const charSheet = ch => canvasSheet(18, `${ch.emoji} ${ch.name}`, 'Colour it YOUR way: every colour and pattern appears on your 3D character! Keep the thick black border clean.',
-  (g, S) => { border(g, S); drawChar(g, S, ch, 'outline'); }, '<div class="line">Name: ______________________ &nbsp; Scan me in app 18</div>');
+  (g, S) => { border(g, S); drawChar(g, S, ch, 'outline'); drawMarks(g, S, ch.id); }, qrLine('Name: ______________________'));
 
 // ---- 19: phone screens
 const phones = () => page(19, `<div class="kick" style="color:${APPS[19].col}">Project 19 · Paper App Inventor</div><h1>My app screens</h1>
@@ -238,7 +249,8 @@ const beatSheet = () => canvasSheet(20, '🥁 My Beat', 'Rows: 🥁 thammattama 
   (g, S) => drawBeatSheet(g, S), '<div class="line">Beat name: ______________________ &nbsp; by ______________________</div>');
 
 // ---- volunteer set-up page (first page of the colour guide)
-const setup = () => page(0, `<div class="hero" style="background:#00234C;padding:6mm 9mm"><div class="em">🧰</div><div class="tri"><div class="no">5 · 👥 2 · ⏱ 10 min</div><h1>Volunteer guide</h1><span class="si">ස්වේච්ඡා සේවක මාර්ගෝපදේශය</span><span class="ta">தன்னார்வலர் வழிகாட்டி</span></div></div>
+const setup = () => page(0, `<div class="hero" style="background:#00234C;padding:6mm 9mm"><div class="em">🧰</div><div class="tri"><div class="no">5 · 👥 2 · ⏱ 10 min</div><h1>Volunteer guide</h1><span class="si">ස්වේච්ඡා සේවක මාර්ගෝපදේශය</span><span class="ta">தன்னார்வலர் வழிகாட்டி</span></div>
+  <div style="margin-left:auto;background:#fff;border-radius:4mm;padding:2.5mm;text-align:center;color:#00234C;font-size:7pt;font-weight:600">${qr(APP_URL, 24)}Open the app</div></div>
   <h2 style="margin-top:3mm">Before · පෙර · முன்</h2>
   <div class="vol">
     <div><i>🔋</i>Charge tablets<span class="si">ටැබ්ලට් ආරෝපණය කරන්න</span><span class="ta">டேப்லெட்களை சார்ஜ் செய்யுங்கள்</span></div>

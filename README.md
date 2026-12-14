@@ -47,8 +47,16 @@ python -m http.server 8765
 ```
 Then open http://localhost:8765. Browsers treat localhost as secure, so the camera works there.
 
+## Colour-to-Life sheet marks (do not remove)
+Every colouring sheet has two machine-readable marks inside the frame. They are drawn by `sheet-marks.js` and contain no words.
+- **Orientation:** a black square in the top-left corner. The app turns the sheet the right way up, so the sheet can lie any way round.
+- **Character ID:** 4 small squares at the bottom, a binary ID (1 = lantern, 2-11 = the characters in `characters.js`). The app switches to the right character by itself.
+
+Each sheet also has a QR code to the app, printed outside the frame.
+
 ## Libraries
 - `vendor/three.min.js`: Three.js r128 (MIT). It is kept locally so the app works offline.
+- `vendor/qrcode.min.js`: qrcode-generator 1.4.4 (MIT), used for the QR codes in the print pack.
 
 ## Notes
 - **Draw-Your-Game:** use thick markers on white paper. Take the photo from straight above, so the paper fills the photo. The **Try a sample level** button works without a camera.

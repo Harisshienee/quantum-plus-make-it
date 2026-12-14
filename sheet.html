@@ -25,6 +25,7 @@
   <p>Name: ______________________ &nbsp;&nbsp; Scan me in the Quantum+ Colour-to-Life app</p>
 </div>
 <script src="characters.js"></script>
+<script src="sheet-marks.js"></script>
 <script>
 const ch = CHARS.find(c => c.key === new URLSearchParams(location.search).get('c')) || CHARS[0];
 document.getElementById('title').textContent = 'Colour-to-Life · ' + ch.name + ' ' + ch.emoji;
@@ -33,7 +34,7 @@ const c = document.getElementById('c'), g = c.getContext('2d'), S = c.width;
 const draw = () => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
   g.lineWidth = 0.04 * S; g.strokeStyle = '#000'; g.strokeRect(0.02 * S, 0.02 * S, 0.96 * S, 0.96 * S);   // outer edge = the tracked square
-  drawChar(g, S, ch, 'outline');
+  drawChar(g, S, ch, 'outline'); drawMarks(g, S, ch.id);
 };
 document.fonts.ready.then(draw); draw();
 </script>

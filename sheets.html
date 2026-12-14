@@ -25,6 +25,7 @@
   </div>
 </div>
 <script src="characters.js"></script>
+<script src="lantern-art.js"></script>
 <script>
 const grid = document.getElementById('grid');
 for (const ch of CHARS) {
@@ -36,12 +37,7 @@ for (const ch of CHARS) {
   drawChar(g, 400, ch, 'outline');
 }
 // lantern thumbnail
-const g = document.getElementById('lan').getContext('2d');
-g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 400); g.lineWidth = 16; g.strokeRect(8, 8, 384, 384);
-for (let k = 0; k < 6; k++) {
-  const P = j => [200 + 132 * Math.cos((j * 60 - 90) * Math.PI / 180), 180 + 132 * Math.sin((j * 60 - 90) * Math.PI / 180)];
-  g.beginPath(); g.moveTo(200, 180); g.lineTo(...P(k)); g.lineTo(...P(k + 1)); g.closePath(); g.lineWidth = 2; g.stroke();
-}
+const lg = document.getElementById('lan').getContext('2d'); lg.fillStyle = '#fff'; lg.fillRect(0, 0, 400, 400); lg.lineWidth = 16; lg.strokeRect(8, 8, 384, 384); drawLantern(lg, 400, 'outline');
 </script>
 </body>
 </html>
