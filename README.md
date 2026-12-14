@@ -30,6 +30,9 @@ To rebuild them, open `print-pack.html?set=sheets` or `print-pack.html?set=guide
 - The camera only points at paper and clay models.
 - Nothing is uploaded: photos, recordings and videos stay in the browser, and only a saved file leaves the tablet.
 
+## Live link
+**https://harisshienee.github.io/quantum-plus-make-it/** (GitHub Pages, from the `main` branch of github.com/Harisshienee/quantum-plus-make-it). Every push to `main` updates the site.
+
 ## Put it on the tablets
 The camera and microphone only work over **https**, so host the folder online once:
 
