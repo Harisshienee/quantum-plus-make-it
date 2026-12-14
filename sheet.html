@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Colouring sheet - print</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4 portrait; margin: 0 }
+  body { margin: 0; font-family: Poppins, sans-serif; color: #00234C }
+  .pg { width: 210mm; height: 297mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7mm }
+  h1 { font-size: 20pt; margin: 0 } p { margin: 0; font-size: 11pt; color: #5F6B7A; text-align: center }
+  canvas { width: 180mm; height: 180mm }
+  .noprint { position: fixed; top: 12px; right: 12px; display: flex; gap: 8px }
+  .noprint a, .noprint button { font: 600 15px Poppins; padding: 11px 18px; border-radius: 20px; border: 0; background: #E8467C; color: #fff; text-decoration: none; cursor: pointer }
+  .noprint a { background: #F1F4F8; color: #00234C }
+  @media print { .noprint { display: none } }
+</style>
+</head>
+<body>
+<div class="noprint"><a href="sheets.html">← All sheets</a><button onclick="print()">🖨 Print</button></div>
+<div class="pg">
+  <h1 id="title">Colour-to-Life</h1>
+  <p>Colour every part and add your own patterns: they all appear on your 3D character!<br>Keep the thick black border clean.</p>
+  <canvas id="c" width="2400" height="2400"></canvas>
+  <p>Name: ______________________ &nbsp;&nbsp; Scan me in the Quantum+ Colour-to-Life app</p>
+</div>
+<script src="characters.js"></script>
+<script>
+const ch = CHARS.find(c => c.key === new URLSearchParams(location.search).get('c')) || CHARS[0];
+document.getElementById('title').textContent = 'Colour-to-Life · ' + ch.name + ' ' + ch.emoji;
+document.title = ch.name + ' - colouring sheet';
+const c = document.getElementById('c'), g = c.getContext('2d'), S = c.width;
+const draw = () => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
+  g.lineWidth = 0.04 * S; g.strokeStyle = '#000'; g.strokeRect(0.02 * S, 0.02 * S, 0.96 * S, 0.96 * S);   // outer edge = the tracked square
+  drawChar(g, S, ch, 'outline');
+};
+document.fonts.ready.then(draw); draw();
+</script>
+</body>
+</html>

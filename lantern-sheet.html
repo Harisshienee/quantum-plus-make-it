@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lantern sheet - print</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4 portrait; margin: 0 }
+  body { margin: 0; font-family: Poppins, sans-serif; color: #00234C }
+  .pg { width: 210mm; height: 297mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8mm }
+  h1 { font-size: 20pt; margin: 0 } p { margin: 0; font-size: 11pt; color: #5F6B7A }
+  svg { width: 180mm; height: 180mm }
+  .noprint { position: fixed; top: 12px; right: 12px }
+  @media print { .noprint { display: none } }
+</style>
+</head>
+<body>
+<button class="noprint" onclick="print()" style="font:600 16px Poppins;padding:12px 20px;border-radius:20px;border:0;background:#E8467C;color:#fff">🖨 Print</button>
+<div class="pg">
+  <h1>Colour-to-Life · My Vesak Lantern</h1>
+  <p>Colour all 6 panels, and the patterns too: they appear on your 3D lantern! Keep the thick black border clean.</p>
+  <!-- Layout must match colour-life.html: outer border = square, hexagon centre (0.5, 0.45), radius 0.33 -->
+  <svg viewBox="0 0 1000 1000" id="s"></svg>
+  <p>Name of our lantern: ______________________</p>
+</div>
+<script src="lantern-art.js"></script>
+<script>document.getElementById('s').innerHTML = lanternSVG();</script>
+</body>
+</html>

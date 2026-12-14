@@ -1,0 +1,43 @@
+/* Quantum+ Make-it apps - shared tablet styles (Google / Material look, Poppins) */
+:root {
+  --navy: #00234C; --qp: #415ED0; --blue: #0084C0; --teal: #00B2A9; --green: #6EBE20;
+  --yellow: #FFC400; --orange: #FF7A00; --pink: #E8467C; --red: #E5484D; --ink: #5F6B7A; --chip: #F1F4F8;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent }
+html, body { height: 100% }
+body { font-family: Poppins, 'Segoe UI', Arial, sans-serif; color: var(--navy); background: #fff; overscroll-behavior: none; user-select: none }
+button { font: inherit; border: 0; cursor: pointer }
+
+/* app pages: fit the screen, never scroll (grid children may shrink) */
+body:has(main) { display: flex; flex-direction: column; overflow: hidden }
+main { flex: 1; height: auto !important; overflow: hidden }
+main > * { min-height: 0; min-width: 0 }
+
+.top { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid #E6ECF2 }
+.top .back { width: 44px; height: 44px; border-radius: 50%; background: var(--chip); font-size: 22px; color: var(--navy) }
+.top h1 { font-size: 20px; font-weight: 700 }
+.top .tag { font-size: 13px; color: var(--ink) }
+.top .no { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700 }
+.top img { height: 26px; margin-left: auto }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 22px;
+  border-radius: 26px; font-weight: 600; font-size: 16px; color: #fff; background: var(--qp) }
+.btn.light { background: var(--chip); color: var(--navy) }
+.btn:disabled { opacity: .4 }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center }
+.hint { font-size: 14px; color: var(--ink) }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 20px; background: var(--chip); font-size: 14px; font-weight: 600 }
+.hidden { display: none !important }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--navy); color: #fff;
+  padding: 12px 22px; border-radius: 24px; font-weight: 600; z-index: 50; transition: opacity .3s }
+
+/* home */
+.home { padding: 28px 28px 40px; max-width: 1100px; margin: 0 auto }
+.home .kick { color: var(--orange); font-weight: 600; letter-spacing: 2px; font-size: 13px; text-transform: uppercase; margin-top: 20px }
+.home h1 { font-size: 46px; line-height: 1.05; margin: 6px 0 8px }
+.home h1 span { color: var(--orange) }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 24px }
+.card { display: flex; gap: 16px; align-items: center; padding: 18px; border-radius: 22px; background: var(--chip); text-decoration: none; color: inherit }
+.card .ic { flex: none; width: 70px; height: 70px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; color: #fff }
+.card b { display: block; font-size: 18px } .card span { font-size: 14px; color: var(--ink) }
+.dots { display: flex; gap: 6px; margin-top: 30px } .dots i { width: 9px; height: 9px; border-radius: 50% }

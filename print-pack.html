@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quantum+ Make-it · Print pack</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=block" rel="stylesheet">
+<style>
+  @page { size: A4 portrait; margin: 0 }
+  :root { --navy: #00234C; --ink: #5F6B7A; --chip: #F1F4F8 }
+  * { box-sizing: border-box; margin: 0; padding: 0 }
+  body { font-family: Poppins, 'Noto Sans Sinhala', 'Noto Sans Tamil', sans-serif; color: var(--navy); background: #888; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .pg { width: 210mm; height: 297mm; background: #fff; margin: 0 auto 8mm; position: relative; overflow: hidden; padding: 12mm 14mm; break-after: page; display: flex; flex-direction: column }
+  @media print { body { background: #fff } .pg { margin: 0 } .noprint { display: none } }
+  .noprint { position: fixed; top: 12px; right: 12px; z-index: 9; font: 600 15px Poppins; padding: 11px 18px; border-radius: 20px; border: 0; background: #415ED0; color: #fff; cursor: pointer }
+  .foot { position: absolute; left: 14mm; right: 14mm; bottom: 7mm; display: flex; justify-content: space-between; align-items: center; font-size: 8pt; color: var(--ink) }
+  .foot img { height: 5mm }
+  .kick { font-size: 9pt; font-weight: 600; letter-spacing: 1.5pt; text-transform: uppercase }
+  h1 { font-size: 24pt; line-height: 1.1 } h2 { font-size: 13pt; margin: 4mm 0 2mm }
+  p.sub { font-size: 10.5pt; color: var(--ink); margin-top: 1mm }
+  /* station card */
+  .hero { border-radius: 8mm; color: #fff; padding: 9mm 10mm; display: flex; align-items: center; gap: 7mm }
+  .hero .em { font-size: 44pt; line-height: 1 } .hero .no { font-size: 11pt; font-weight: 700; opacity: .9 } .hero h1 { font-size: 30pt } .hero p { font-size: 12pt; opacity: .95 }
+  .need { display: flex; flex-wrap: wrap; gap: 2mm; margin-top: 5mm } .need span { background: var(--chip); border-radius: 20mm; padding: 2mm 4mm; font-size: 10.5pt; font-weight: 600 }
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 6mm; flex: 1 }
+  .st { background: var(--chip); border-radius: 7mm; padding: 6mm; display: flex; flex-direction: column; gap: 3mm }
+  .st .n { width: 11mm; height: 11mm; border-radius: 50%; color: #fff; font-weight: 700; font-size: 14pt; display: grid; place-items: center }
+  .st .e { font-size: 34pt; line-height: 1 } .st b { font-size: 14pt; line-height: 1.3 }
+  .tip { margin: 6mm 0 9mm; border-radius: 6mm; padding: 5mm 6mm; background: #FFF5D6; font-size: 11pt } .tip b { color: #C25E00 }
+  .sheet { display: block; width: 182mm; height: 182mm; margin: 4mm auto 0 }
+  .line { font-size: 11pt; color: var(--ink); margin-top: 5mm; text-align: center }
+  .key { display: flex; justify-content: center; gap: 6mm; margin-top: 5mm; font-size: 11pt; font-weight: 600 } .key i { display: inline-block; width: 7mm; height: 7mm; border-radius: 2mm; vertical-align: middle; margin-right: 2mm }
+  .board { border: 0.6mm solid var(--navy); border-radius: 5mm; height: 68mm; margin-top: 4mm; display: grid; grid-template-columns: 1fr 70mm; overflow: hidden }
+  .board .draw { border-right: 0.4mm dashed #aaa; position: relative } .board .draw span { position: absolute; left: 4mm; top: 3mm; font-weight: 700; font-size: 12pt }
+  .board .txt { padding: 4mm; font-size: 10pt; color: var(--ink); background: repeating-linear-gradient(#fff 0 9mm, #dfe5ec 9mm 9.3mm) }
+  /* trilingual visual cards */
+  .tri .si, .tri .ta { display: block; font-weight: 400; color: var(--ink) }
+  .si { font-family: 'Noto Sans Sinhala', Poppins, sans-serif } .ta { font-family: 'Noto Sans Tamil', Poppins, sans-serif }
+  .hero .tri .si, .hero .tri .ta { color: #fff; opacity: .95; font-size: 11.5pt; line-height: 1.45 }
+  .icons { display: flex; gap: 3mm; margin-top: 5mm; flex-wrap: wrap }
+  .icons div { display: flex; align-items: center; gap: 2.5mm; background: var(--chip); border-radius: 5mm; padding: 2mm 4mm 2mm 3mm; font-size: 9pt; font-weight: 600; line-height: 1.25 }
+  .icons div i { font-style: normal; font-size: 20pt } .icons .si, .icons .ta { font-size: 8pt }
+  .vsteps { display: grid; grid-template-columns: 1fr 1fr; gap: 4.5mm; margin-top: 5mm; flex: 1 }
+  .vs { background: var(--chip); border-radius: 7mm; padding: 5mm; display: flex; flex-direction: column; align-items: center; text-align: center; position: relative }
+  .vs .n { position: absolute; left: 4mm; top: 4mm; width: 10mm; height: 10mm; border-radius: 50%; color: #fff; font-weight: 700; font-size: 14pt; display: grid; place-items: center }
+  .vs .pic { font-size: 44pt; line-height: 1.15; margin: 3mm 0 3mm; letter-spacing: 2mm; min-height: 20mm; display: flex; align-items: center }
+  .vs b { font-size: 13pt; line-height: 1.25 } .vs .si, .vs .ta { font-size: 10.5pt; line-height: 1.4; margin-top: 1mm }
+  .vtip { margin: 5mm 0 9mm; border-radius: 6mm; padding: 4mm 6mm; background: #FFF5D6; display: flex; gap: 5mm; align-items: center }
+  .vtip i { font-style: normal; font-size: 26pt } .vtip b { font-size: 11.5pt } .vtip .si, .vtip .ta { font-size: 10pt; display: block; color: var(--ink) }
+  .vol { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin-top: 4mm }
+  .vol div { background: var(--chip); border-radius: 6mm; padding: 3mm; text-align: center; font-size: 10pt; font-weight: 600; line-height: 1.3 }
+  .vol div i { display: block; font-style: normal; font-size: 22pt; margin-bottom: 1mm } .vol .si, .vol .ta { font-size: 8.5pt; font-weight: 400; display: block; color: var(--ink); margin-top: 1mm }
+  .stab { width: 100%; border-collapse: collapse; margin-top: 3mm } .stab td { padding: 1.4mm 3mm; border-bottom: 0.3mm solid #dfe5ec; font-size: 10pt; vertical-align: middle }
+  .stab td.big { font-size: 15pt; white-space: nowrap } .stab .si, .stab .ta { font-size: 8.5pt; color: var(--ink); display: block }
+  .fix { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; margin-top: 4mm }
+  .fix div { border-radius: 6mm; padding: 3mm; background: #FFF5D6; font-size: 10pt; font-weight: 600; text-align: center }
+  .fix div i { display: block; font-style: normal; font-size: 19pt } .fix .si, .fix .ta { font-size: 8.5pt; font-weight: 400; display: block; color: var(--ink); margin-top: 1mm }
+  /* black & white student sheets */
+  body.bw { --navy: #000; --ink: #333; color: #000 } .bw .pg, .bw .foot, .bw table, .bw .ph small, .bw .key { color: #000 !important }
+  .bw .kick, .bw h1, .bw h2, .bw .sub, .bw .line { color: #000 !important }
+  .bw .foot img { filter: grayscale(1) brightness(0) }
+  .bw table tr:first-child { background: #fff !important; color: #000 !important; border-bottom: 0.7mm solid #000 }
+  .bw .numdot { background: #000 !important }
+  .bw .need span { background: #fff; border: 0.3mm solid #000 }
+  .bw .plan { border-color: #000 !important }
+  /* volunteer set-up page */
+  .setup h2 { margin-top: 6mm } .setup ol { margin: 2mm 0 0 6mm; font-size: 11pt; line-height: 1.7 }
+  .setup table { width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-top: 2mm }
+  .setup td, .setup th { padding: 2.2mm 3mm; border-bottom: 0.3mm solid #dfe5ec; text-align: left; vertical-align: top }
+  .setup th { background: #00234C; color: #fff }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 5mm }
+  .two .tip { margin: 0 }
+  .phones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm 5mm; margin-top: 5mm }
+  .ph { border: 0.4mm dashed #999; border-radius: 4mm; padding: 3mm; display: flex; flex-direction: column; align-items: center }
+  .ph .scr { width: 48mm; height: 86mm; border: 0.9mm solid #111; border-radius: 7mm; position: relative; background: #fff }
+  .ph .scr::before { content: ''; position: absolute; top: 2.5mm; left: 50%; width: 14mm; height: 2mm; border-radius: 2mm; background: #111; transform: translateX(-50%) }
+  .ph small { font-size: 9pt; font-weight: 600; margin-top: 2mm; color: var(--ink) }
+</style>
+</head>
+<body>
+<div class="noprint" style="display:flex;gap:8px;background:none;padding:0">
+  <a class="noprint" style="position:static;text-decoration:none;background:#00234C" href="?set=sheets">Student sheets (B/W)</a>
+  <a class="noprint" style="position:static;text-decoration:none;background:#E8467C" href="?set=guide">Guide (colour)</a>
+  <button class="noprint" style="position:static" onclick="print()">🖨 Print</button></div>
+<div id="pages"></div>
+<script src="characters.js"></script>
+<script src="beat-grid.js"></script>
+<script src="lantern-art.js"></script>
+<script>
+const LOGO = 'img/quantum-plus.png';
+const APPS = {
+  16: { emoji: '🎮', title: 'Draw-Your-Game', tag: 'Draw a level on paper. Then play it.', col: '#0084C0',
+    need: ['Level design sheet', '4 markers: black, red, blue, green', 'Tablet'],
+    steps: [['✏️', 'Draw a maze inside the black frame. Black = walls.'], ['🔥', 'Add red lava, blue water and a green goal.'],
+            ['📷', 'App 16 → Photo of my paper. Show the whole black frame.'], ['🎮', 'Play! Then swap: your partner makes it harder.']],
+    tip: 'Use thick lines. Leave the top-left corner empty: that is where you start.' },
+  17: { emoji: '🛺', title: 'Code-a-Tuk-Tuk', tag: 'Code a tuk-tuk through Colombo. No typing!', col: '#FF7A00',
+    need: ['Tablet only: nothing to print'],
+    steps: [['👀', 'Look at the map: where are the 🧍 passengers, 🐄 cow, 🚦 light and 🏁?'], ['🧩', 'Tap blocks to build the code: ▶ Forward, ↰ ↱ Turn, 🔁 Repeat…'],
+            ['▶️', 'Tap ▶ Run. If it crashes, the red block shows the bug. Fix it!'], ['⭐', 'Fewer blocks = more stars. Swap: the other player codes the next level.']],
+    tip: 'Turns are from the tuk-tuk’s point of view. Point your finger along the road to check left and right!' },
+  18: { emoji: '🐉', title: 'Colour-to-Life AR', tag: 'Colour it. Scan it. It comes alive in 3D.', col: '#E8467C',
+    need: ['A colouring sheet', 'Crayons or markers', 'Tablet'],
+    steps: [['🐘', 'Pick a sheet: dragon, T-Rex, hero, robot, rocket, lantern…'], ['🎨', 'Colour it YOUR way. Add patterns: they show up in 3D!'],
+            ['📷', 'App 18 → tap your character → Start AR camera.'], ['✨', 'It comes alive on the paper. Tap it for its trick!']],
+    tip: 'Lay the sheet flat, the right way up, in good light. Keep the whole black border in view.' },
+  19: { emoji: '📱', title: 'Paper App Inventor', tag: 'Sketch an app. Make it clickable.', col: '#00B2A9',
+    need: ['Phone screen sheet', 'Pencil + black pen', 'Scissors (optional)', 'Tablet'],
+    steps: [['💡', 'Pick a problem: bus times, paddy help, tuition, fair tuk-tuk fare.'], ['✏️', 'Sketch 3 screens: Home → List → Details. Big buttons!'],
+            ['📷', 'App 19 → + Screen → take a photo of each screen.'], ['👆', 'Drag a box over each button, choose where it goes, ▶ Test the app.']],
+    tip: 'Let your partner test it without help. Where did they get stuck? Fix one thing and test again.' },
+  20: { emoji: '🥁', title: 'Paper Beat Board', tag: 'Colour boxes. The tablet plays your beat.', col: '#6EBE20',
+    need: ['Beat sheet', 'Markers in any colours', 'Tablet + speaker'],
+    steps: [['🥁', 'Colour some boxes. Each row is a drum, each column a beat.'], ['🎨', 'Your colour picks the note: red low → purple high.'],
+            ['📷', 'App 20 → Scan my sheet → ▶ Play.'], ['🔁', 'Colour more boxes: the beat changes live!']],
+    tip: 'Use dark or bright markers. Pale yellow is hard for the camera to read.' },
+};
+
+
+// example level picture for the Draw-Your-Game card: black walls, roads, grey start arrow (+ lava, water, finish)
+const MAZE = colours => `<svg viewBox="0 0 132 100" style="width:44mm;height:33mm">
+  <rect x="3" y="3" width="126" height="94" rx="2" fill="#fff" stroke="#111" stroke-width="6"/>
+  <path d="M12,10 l9,3 -6,6z" fill="#bdbdbd"/>
+  <g stroke="#111" stroke-width="4.5" stroke-linecap="round" fill="none">
+    <path d="M12,38 H62"/><path d="M84,10 V58"/><path d="M36,62 H118"/><path d="M58,62 V90"/><path d="M106,26 V44"/></g>
+  ${colours ? '<path d="M82,72 q10,-8 18,0 q5,9 -7,12 q-13,1 -11,-12z" fill="#E5484D"/><path d="M14,78 q12,-6 26,0" stroke="#0084C0" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="108" y="10" width="14" height="14" rx="2" fill="#6EBE20"/>' : '<path d="M18,22 C40,26 70,24 74,46 S100,50 110,52" stroke="#9ED58B" stroke-width="3" stroke-dasharray="1 5" stroke-linecap="round" fill="none"/>'}
+</svg>`;
+
+// ---- station cards: few words, big pictures, English + Sinhala + Tamil
+const TRI = {
+  16: { si: 'ඔබේම ක්‍රීඩාව අඳින්න', ta: 'உங்கள் விளையாட்டை வரையுங்கள்',
+    need: [['📄', 'Level sheet', 'පත්‍රය', 'தாள்'], ['🖊️', '4 markers', 'පෑන් 4ක්', '4 மார்க்கர்கள்'], ['📱', 'Tablet', 'ටැබ්ලටය', 'டேப்லெட்']],
+    steps: [[MAZE(false), 'Draw walls with a black marker. Leave roads to drive on.', 'කළු පෑනෙන් බිත්ති අඳින්න. ගමන් කිරීමට මාර්ග තබන්න.', 'கருப்பு மார்க்கரால் சுவர்கள் வரையுங்கள். ஓட்ட பாதைகளை விடுங்கள்.'],
+            [MAZE(true), 'Red = lava (danger) · Blue = water (slow) · Green box = finish', 'රතු = ලාවා (අනතුර) · නිල් = වතුර (සෙමින්) · කොළ කොටුව = අවසානය', 'சிவப்பு = எரிமலை (ஆபத்து) · நீலம் = நீர் (மெதுவாக) · பச்சைக் கட்டம் = முடிவு'],
+            ['📱📸', 'Take a photo', 'ඡායාරූපයක් ගන්න', 'புகைப்படம் எடுக்கவும்'],
+            ['🎮🔁', 'Play! Then swap', 'සෙල්ලම් කරන්න! ඉන්පසු මාරු වන්න', 'விளையாடுங்கள்! பிறகு மாறுங்கள்']],
+    tip: ['Thick lines. Show the whole frame.', 'ඝන රේඛා. මුළු රාමුවම පෙන්වන්න.', 'தடித்த கோடுகள். முழுச் சட்டகத்தையும் காட்டுங்கள்.'] },
+  17: { si: 'ටුක්-ටුක් එකට කේත ලියන්න', ta: 'டுக்-டுக்கிற்கு குறியீடு எழுதுங்கள்',
+    need: [['📱', 'Tablet only', 'ටැබ්ලටය පමණයි', 'டேப்லெட் மட்டும்']],
+    steps: [['🗺️👀', 'Look at the map', 'සිතියම බලන්න', 'வரைபடத்தைப் பாருங்கள்'],
+            ['🧩👆', 'Tap blocks to make code', 'කේතය සෑදීමට බ්ලොක් ඔබන්න', 'குறியீடு உருவாக்க தொகுதிகளைத் தட்டவும்'],
+            ['▶️🛺', 'Press Run. Red block? Fix it!', 'Run ඔබන්න. රතු බ්ලොක්? නිවැරදි කරන්න!', 'Run அழுத்தவும். சிவப்பு தொகுதி? சரிசெய்யுங்கள்!'],
+            ['⭐⭐⭐', 'Fewer blocks = more stars', 'බ්ලොක් අඩු = තරු වැඩි', 'குறைவான தொகுதி = அதிக நட்சத்திரம்']],
+    tip: ['Turns are the tuk-tuk’s left and right.', 'හැරවීම ටුක්-ටුක් එකේ වම සහ දකුණයි.', 'திருப்பம் டுக்-டுக்கின் இடது, வலது.'] },
+  18: { si: 'වර්ණ කර ජීවය දෙන්න', ta: 'வண்ணம் தீட்டி உயிர் கொடுங்கள்',
+    need: [['📄', 'Colouring sheet', 'වර්ණ පත්‍රය', 'வண்ணத் தாள்'], ['🖍️', 'Crayons', 'වර්ණ කූරු', 'வண்ணக் குச்சிகள்'], ['📱', 'Tablet', 'ටැබ්ලටය', 'டேப்லெட்']],
+    steps: [['🐉🦖🚀', 'Pick a character', 'චරිතයක් තෝරන්න', 'ஒரு கதாபாத்திரத்தைத் தேர்ந்தெடுக்கவும்'],
+            ['🖍️🎨', 'Colour it your way', 'ඔබ කැමති ලෙස වර්ණ කරන්න', 'உங்கள் விருப்பப்படி வண்ணம் தீட்டுங்கள்'],
+            ['📱📷', 'Scan it with the tablet', 'ටැබ්ලටයෙන් ස්කෑන් කරන්න', 'டேப்லெட்டால் ஸ்கேன் செய்யுங்கள்'],
+            ['✨👆', 'It comes alive! Tap it', 'එය ජීවමාන වේ! ස්පර්ශ කරන්න', 'அது உயிர் பெறும்! தொடுங்கள்']],
+    tip: ['Flat sheet, good light, whole frame.', 'පත්‍රය පැතලිව, හොඳ ආලෝකය, මුළු රාමුවම.', 'தாள் தட்டையாக, நல்ல வெளிச்சம், முழுச் சட்டகம்.'] },
+  19: { si: 'කඩදාසියෙන් යෙදුමක් සාදන්න', ta: 'காகிதத்தில் செயலி உருவாக்குங்கள்',
+    need: [['📄', 'Phone sheet', 'දුරකථන පත්‍රය', 'தொலைபேசித் தாள்'], ['✏️', 'Pencil', 'පැන්සල', 'பென்சில்'], ['📱', 'Tablet', 'ටැබ්ලටය', 'டேப்லெட்']],
+    steps: [['💡🚌', 'Pick a problem to solve', 'විසඳීමට ගැටලුවක් තෝරන්න', 'தீர்க்க ஒரு பிரச்சினையைத் தேர்வு செய்யுங்கள்'],
+            ['✏️📱', 'Draw 3 app screens', 'යෙදුම් තිර 3ක් අඳින්න', '3 செயலித் திரைகளை வரையுங்கள்'],
+            ['📸', 'Photo each screen', 'සෑම තිරයක්ම ඡායාරූප ගන්න', 'ஒவ்வொரு திரையையும் படம் எடுங்கள்'],
+            ['👆🔗', 'Link the buttons. Test it!', 'බොත්තම් සම්බන්ධ කරන්න. පරීක්ෂා කරන්න!', 'பொத்தான்களை இணைக்கவும். சோதிக்கவும்!']],
+    tip: ['Draw big buttons.', 'විශාල බොත්තම් අඳින්න.', 'பெரிய பொத்தான்களை வரையுங்கள்.'] },
+  20: { si: 'කඩදාසි තාල පුවරුව', ta: 'காகிதத் தாளப் பலகை',
+    need: [['📄', 'Beat sheet', 'තාල පත්‍රය', 'தாளத் தாள்'], ['🖊️', 'Markers', 'පෑන්', 'மார்க்கர்கள்'], ['🔊', 'Speaker', 'ස්පීකරය', 'ஸ்பீக்கர்']],
+    steps: [['🖊️🟥🟦', 'Colour some boxes', 'කොටු කිහිපයක් වර්ණ කරන්න', 'சில கட்டங்களுக்கு வண்ணம் தீட்டுங்கள்'],
+            ['🎨🎵', 'Colour = note', 'වර්ණය = ස්වරය', 'வண்ணம் = சுரம்'],
+            ['📷▶️', 'Scan and press Play', 'ස්කෑන් කර Play ඔබන්න', 'ஸ்கேன் செய்து Play அழுத்தவும்'],
+            ['🔁🥁', 'Change boxes, change the beat!', 'කොටු වෙනස් කරන්න, තාලය වෙනස් වේ!', 'கட்டங்களை மாற்றுங்கள், தாளம் மாறும்!']],
+    tip: ['Dark or bright markers.', 'තද හෝ දීප්තිමත් වර්ණ.', 'அடர் அல்லது பிரகாசமான வண்ணங்கள்.'] },
+};
+const tri = (en, si, ta) => `<span class="tri"><b>${en}</b><span class="si">${si}</span><span class="ta">${ta}</span></span>`;
+
+let pageNo = 0;
+function page(app, html, cls = '') {
+  pageNo++;
+  return `<section class="pg ${cls}">${html}<div class="foot"><img src="${LOGO}"><span>${app ? 'Make-it ' + app + ' · ' + APPS[app].title : 'Make-it · Volunteer guide'}</span><span>${pageNo}</span></div></section>`;
+}
+function card(n) {
+  const a = APPS[n], t = TRI[n];
+  return page(n, `<div class="hero" style="background:${a.col}"><div class="em">${a.emoji}</div><div class="tri"><div class="no">${n} · 👥 2 · ⏱ 10 min</div><h1>${a.title}</h1><span class="si">${t.si}</span><span class="ta">${t.ta}</span></div></div>
+    <div class="icons">${t.need.map(([i, en, si, ta]) => `<div><i>${i}</i><span class="tri"><b>${en}</b><span class="si">${si}</span><span class="ta">${ta}</span></span></div>`).join('')}</div>
+    <div class="vsteps">${t.steps.map(([pic, en, si, ta], i) => `<div class="vs"><div class="n" style="background:${a.col}">${i + 1}</div><div class="pic">${pic}</div>${tri(en, si, ta)}</div>`).join('')}</div>
+    <div class="vtip"><i>💡</i><div><b>${t.tip[0]}</b><span class="si">${t.tip[1]}</span><span class="ta">${t.tip[2]}</span></div></div>`);
+}
+const SET = new URLSearchParams(location.search).get('set'), BW = SET === 'sheets';
+const plain = t => BW ? t.replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/\s{2,}/g, ' ').trim() : t;   // no colour emoji in B/W
+function greyCanvas(c) {     // black & white print: turn every pixel grey
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const v = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; d[i] = d[i + 1] = d[i + 2] = v; }
+  g.putImageData(im, 0, 0);
+}
+function canvasSheet(n, title, sub, draw, bottom) {
+  const id = 'c' + Math.random().toString(36).slice(2);
+  queue.push(() => { const c = document.getElementById(id); draw(c.getContext('2d'), c.width); if (BW) greyCanvas(c); });
+  return page(n, `<div class="kick" style="color:${APPS[n].col}">Project ${n} · ${APPS[n].title}</div><h1>${plain(title)}</h1><p class="sub">${plain(sub)}</p>
+    <canvas class="sheet" id="${id}" width="2000" height="2000"></canvas>${bottom || ''}`);
+}
+const border = (g, S) => { g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.lineWidth = 0.04 * S; g.strokeStyle = '#000'; g.strokeRect(0.02 * S, 0.02 * S, 0.96 * S, 0.96 * S); };
+const queue = [];
+
+// ---- 16: level design sheet (the app reads only the inside of the black frame)
+const levelSheet = () => canvasSheet(16, 'My game level', 'Draw your maze inside the black frame with thick markers. You start at the grey arrow (top-left). Keep the frame clean.', (g, S) => {
+  border(g, S);
+  g.fillStyle = '#d9d9d9';
+  for (let i = 1; i < 24; i++) for (let j = 1; j < 24; j++) { g.beginPath(); g.arc((0.06 + 0.88 * i / 24) * S, (0.06 + 0.88 * j / 24) * S, 0.0025 * S, 0, 7); g.fill(); }
+  g.fillStyle = '#c9c9c9'; g.beginPath(); g.moveTo(0.075 * S, 0.075 * S); g.lineTo(0.115 * S, 0.09 * S); g.lineTo(0.09 * S, 0.115 * S); g.closePath(); g.fill();   // start arrow, no words
+}, `<div class="key">${BW ? '<span>Black marker = wall</span><span>Red = lava</span><span>Blue = water</span><span>Green = goal</span>' : '<span><i style="background:#111"></i>Wall</span><span><i style="background:#E5484D"></i>Lava</span><span><i style="background:#0084C0"></i>Water</span><span><i style="background:#6EBE20"></i>Goal</span>'}</div>
+   <div class="line">Level name: ______________________ &nbsp; Designers: ______________________</div>`);
+
+// ---- 17: level log + code planner
+const LV17 = ['First ride', 'Turn the corner', 'Pick up a passenger', 'Zig-zag stairs', 'Around the Lotus Tower', 'Moo! A cow on the road', 'Traffic light', 'Two passengers', 'Kandy hill road', 'Grand Colombo challenge'];
+const levelLog = () => page(17, `<div class="kick" style="color:${APPS[17].col}">Project 17 · Code-a-Tuk-Tuk</div><h1>Our level log</h1>
+  <p class="sub">After each level, write how many blocks you used and colour your stars. Who coded it, A or B?</p>
+  <table style="width:100%;border-collapse:collapse;margin-top:5mm;font-size:11.5pt">
+    <tr style="background:${APPS[17].col};color:#fff"><th style="padding:3mm;text-align:left">Level</th><th>Coder</th><th>Blocks</th><th>Stars</th></tr>
+    ${LV17.map((n, i) => `<tr style="border-bottom:0.3mm solid #dfe5ec;height:16mm"><td style="padding:2mm 3mm"><b>${i + 1}</b> &nbsp;${n}</td><td style="text-align:center">A &nbsp; / &nbsp; B</td><td style="text-align:center">______</td><td style="text-align:center;font-size:18pt;color:#c9c9c9">☆ ☆ ☆</td></tr>`).join('')}
+  </table>
+  <div class="line" style="margin-top:6mm">Player A: ____________________ &nbsp; Player B: ____________________</div>`);
+const codePlan = () => page(17, `<div class="kick" style="color:${APPS[17].col}">Project 17 · Code-a-Tuk-Tuk</div><h1>Plan your code on paper</h1>
+  <p class="sub">${plain('Real programmers plan first! Write your blocks in order, then tap them into the tablet. Use 🔁 Repeat to make it shorter.')}</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin-top:5mm">
+    ${[0, 1].map(k => `<div class="plan" style="border:0.5mm solid #00234C;border-radius:5mm;padding:4mm"><b>Level ____</b>
+      ${[...Array(9)].map((_, i) => `<div style="display:flex;align-items:center;gap:3mm;margin-top:3mm"><span class="numdot" style="width:7mm;height:7mm;border-radius:50%;background:#FF7A00;color:#fff;display:grid;place-items:center;font-size:9pt;font-weight:700">${i + 1}</span><div style="flex:1;border-bottom:0.3mm solid #c9c9c9;height:7mm"></div></div>`).join('')}</div>`).join('')}
+  </div>
+  <h2>Block cheat sheet</h2>
+  <div class="need">${['▶ Forward 1-5', '↰ Turn left', '↱ Turn right', '🔁 Repeat × n', '📯 Honk (moves the cow)', '🚦 Wait for green'].map(x => `<span>${plain(x)}</span>`).join('')}</div>`);
+
+// ---- 18: all colouring sheets
+const lanternSheet = () => page(18, `<div class="kick" style="color:${APPS[18].col}">Project 18 · Colour-to-Life AR</div><h1>${plain('🏮 My Vesak Lantern')}</h1>
+  <p class="sub">Colour all 6 panels and the patterns: they all appear on your 3D lantern! Keep the thick black border clean.</p>
+  <svg class="sheet" viewBox="0 0 1000 1000">${lanternSVG()}</svg><div class="line">Our lantern's name: ______________________</div>`);
+const charSheet = ch => canvasSheet(18, `${ch.emoji} ${ch.name}`, 'Colour it YOUR way: every colour and pattern appears on your 3D character! Keep the thick black border clean.',
+  (g, S) => { border(g, S); drawChar(g, S, ch, 'outline'); }, '<div class="line">Name: ______________________ &nbsp; Scan me in app 18</div>');
+
+// ---- 19: phone screens
+const phones = () => page(19, `<div class="kick" style="color:${APPS[19].col}">Project 19 · Paper App Inventor</div><h1>My app screens</h1>
+  <p class="sub">Sketch one screen in each phone. Draw big buttons with clear words. Cut along the dashed lines if you like.</p>
+  <div class="phones">${['Screen 1 · Home', 'Screen 2', 'Screen 3', 'Screen 4 (extra)', 'Screen 5 (extra)', 'Screen 6 (extra)'].map(t => `<div class="ph"><div class="scr"></div><small>${t}</small></div>`).join('')}</div>
+  <div class="line">App name: ______________________ &nbsp; It helps: ______________________</div>`);
+
+// ---- 20: beat sheet
+const beatSheet = () => canvasSheet(20, '🥁 My Beat', 'Rows: 🥁 thammattama · 🪘 rabana · 🔔 bell · 👏 clap. Each column is a beat. Colour boxes with dark or bright markers: your colour picks the note!',
+  (g, S) => drawBeatSheet(g, S), '<div class="line">Beat name: ______________________ &nbsp; by ______________________</div>');
+
+// ---- volunteer set-up page (first page of the colour guide)
+const setup = () => page(0, `<div class="hero" style="background:#00234C;padding:6mm 9mm"><div class="em">🧰</div><div class="tri"><div class="no">5 · 👥 2 · ⏱ 10 min</div><h1>Volunteer guide</h1><span class="si">ස්වේච්ඡා සේවක මාර්ගෝපදේශය</span><span class="ta">தன்னார்வலர் வழிகாட்டி</span></div></div>
+  <h2 style="margin-top:3mm">Before · පෙර · முன்</h2>
+  <div class="vol">
+    <div><i>🔋</i>Charge tablets<span class="si">ටැබ්ලට් ආරෝපණය කරන්න</span><span class="ta">டேப்லெட்களை சார்ஜ் செய்யுங்கள்</span></div>
+    <div><i>📲</i>Open app · Add to Home screen<span class="si">යෙදුම විවෘත කර Home screen එකට එක් කරන්න</span><span class="ta">செயலியைத் திறந்து Home screen-இல் சேர்க்கவும்</span></div>
+    <div><i>📷</i>Allow camera<span class="si">කැමරාවට ඉඩ දෙන්න</span><span class="ta">கேமராவை அனுமதிக்கவும்</span></div>
+    <div><i>🖨️</i>Print sheets (B/W)<span class="si">පත්‍ර මුද්‍රණය (කළු-සුදු)</span><span class="ta">தாள்களை அச்சிடுங்கள் (கருப்பு-வெள்ளை)</span></div>
+  </div>
+  <h2>Each table · සෑම මේසයකටම · ஒவ்வொரு மேசைக்கும்</h2>
+  <table class="stab">
+    <tr><td class="big">🎮 16</td><td class="big">📄 × 1</td><td class="big">🖊️ ⚫🔴🔵🟢</td><td>Level sheet + 4 markers<span class="si">පත්‍රය + පෑන් 4</span><span class="ta">தாள் + 4 மார்க்கர்கள்</span></td></tr>
+    <tr><td class="big">🛺 17</td><td class="big">—</td><td class="big">📱</td><td>Tablet only<span class="si">ටැබ්ලටය පමණයි</span><span class="ta">டேப்லெட் மட்டும்</span></td></tr>
+    <tr><td class="big">🐉 18</td><td class="big">📄 × 👤</td><td class="big">🖍️</td><td>1 sheet per student + crayons<span class="si">සිසුවෙකුට පත්‍රයක් + වර්ණ කූරු</span><span class="ta">ஒரு மாணவருக்கு ஒரு தாள் + வண்ணக் குச்சிகள்</span></td></tr>
+    <tr><td class="big">📱 19</td><td class="big">📄 × 1</td><td class="big">✏️</td><td>Phone sheet + pencil<span class="si">දුරකථන පත්‍රය + පැන්සල</span><span class="ta">தொலைபேசித் தாள் + பென்சில்</span></td></tr>
+    <tr><td class="big">🥁 20</td><td class="big">📄 × 1</td><td class="big">🖊️ 🔊</td><td>Beat sheet + markers + speaker<span class="si">තාල පත්‍රය + පෑන් + ස්පීකරය</span><span class="ta">தாளத் தாள் + மார்க்கர்கள் + ஸ்பீக்கர்</span></td></tr>
+  </table>
+  <h2>If it goes wrong · ගැටලුවක් නම් · சிக்கல் என்றால்</h2>
+  <div class="fix">
+    <div><i>🔲⬆️</i>Can't see the frame? Hold the tablet higher<span class="si">රාමුව නොපෙනේද? ටැබ්ලටය ඉහළින් අල්ලන්න</span><span class="ta">சட்டகம் தெரியவில்லையா? டேப்லெட்டை உயர்த்திப் பிடியுங்கள்</span></div>
+    <div><i>🌑➡️💡</i>Too dark? Move to the light<span class="si">අඳුරුද? ආලෝකයට යන්න</span><span class="ta">இருட்டா? வெளிச்சத்திற்குச் செல்லுங்கள்</span></div>
+    <div><i>🔄🧽</i>Next group: Reset + wipe screen<span class="si">ඊළඟ කණ්ඩායම: Reset + තිරය පිසදමන්න</span><span class="ta">அடுத்த குழு: Reset + திரையைத் துடைக்கவும்</span></div>
+  </div>`);
+
+const SETS = {
+  sheets: () => [levelSheet(), lanternSheet(), ...CHARS.map(charSheet), phones(), beatSheet()],
+  guide: () => [setup(), ...[16, 17, 18, 19, 20].map(card)],
+};
+const BUILD = {
+  16: () => [card(16), levelSheet()],
+  17: () => [card(17)],
+  18: () => [card(18), lanternSheet(), ...CHARS.map(charSheet)],
+  19: () => [card(19), phones()],
+  20: () => [card(20), beatSheet()],
+};
+const want = new URLSearchParams(location.search).get('app');
+if (BW) document.body.classList.add('bw');
+const pages = SETS[SET] ? SETS[SET]() : (want ? [want] : Object.keys(BUILD)).flatMap(k => BUILD[k]());
+document.getElementById('pages').innerHTML = pages.join('');
+document.title = 'Quantum+ Make-it · ' + (SET === 'sheets' ? 'Student sheets (B/W)' : SET === 'guide' ? 'Guide (colour)' : 'Print pack' + (want ? ' · ' + want : ''));
+document.fonts.ready.then(() => queue.forEach(f => f()));
+</script>
+</body>
+</html>

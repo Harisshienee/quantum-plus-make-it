@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Code-a-Tuk-Tuk</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  main { display: grid; grid-template-columns: 1fr 300px 190px; gap: 12px; padding: 12px; background: #EEF3F8 }
+  .panel { background: #fff; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0 }
+  .mapbox { position: relative; background: #CFE8C4; border-radius: 18px; overflow: hidden; display: grid; place-items: center }
+  #map { max-width: 100%; max-height: 100%; touch-action: none }
+  #msg { position: absolute; left: 12px; right: 12px; bottom: 12px; text-align: center; font-weight: 600; font-size: 16px; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.95); color: var(--navy) }
+  #msg.bad { background: #FDE2E2; color: #A11 } #msg.good { background: #DDF6D2; color: #1D6B12 }
+  .ptitle { font-weight: 700; font-size: 14px; display: flex; justify-content: space-between; align-items: center }
+  #prog { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 4px }
+  .blk { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; color: #fff; font-weight: 600; font-size: 15px; border: 3px solid transparent; cursor: pointer }
+  .blk.sel { border-color: var(--navy) } .blk.run { box-shadow: 0 0 0 4px #FFC400 } .blk.err { box-shadow: 0 0 0 4px #E5484D; animation: shake .4s }
+  .blk .cnt { margin-left: auto; background: rgba(255,255,255,.3); border-radius: 10px; padding: 0 9px }
+  .loop { border-left: 6px solid #7C5CF2; border-radius: 0 0 0 10px; margin-left: 10px; padding: 6px 0 6px 8px; display: flex; flex-direction: column; gap: 6px; background: #F4F1FE }
+  .loop.target { background: #E7E0FD; outline: 2px dashed #7C5CF2 }
+  .loop .hint { font-size: 12px; color: #7C5CF2; padding-left: 4px }
+  .edit { display: flex; gap: 6px; align-items: center } .edit button { flex: 1; height: 42px; border-radius: 12px; background: var(--chip); font-size: 18px; font-weight: 700 }
+  .edit b { min-width: 34px; text-align: center; font-size: 18px }
+  .pal { display: flex; flex-direction: column; gap: 8px }
+  .pal button { height: 56px; border-radius: 14px; color: #fff; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; padding: 0 12px }
+  .pal button:disabled { background: #D5DCE4 !important; color: #8A97A8 }
+  .runrow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto }
+  .modal { position: fixed; inset: 0; background: rgba(0,35,76,.55); display: grid; place-items: center; z-index: 20 }
+  .modal .box { background: #fff; border-radius: 24px; padding: 26px; width: min(640px, 92vw); text-align: center }
+  .stars { font-size: 46px; letter-spacing: 6px; margin: 6px 0 }
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 16px 0 }
+  .levels button { aspect-ratio: 1; border-radius: 16px; background: var(--chip); font-weight: 700; font-size: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px }
+  .levels button small { font-size: 12px } .levels button.done { background: #DDF6D2 } .levels button:disabled { opacity: .35 }
+  @keyframes shake { 25% { transform: translateX(-5px) } 75% { transform: translateX(5px) } }
+</style>
+</head>
+<body>
+<div class="top">
+  <button class="back" onclick="location.href='index.html'">←</button>
+  <div class="no" style="background:var(--orange)">17</div>
+  <div><h1>Code-a-Tuk-Tuk</h1><div class="tag" id="lvlName">Level 1</div></div>
+  <span class="pill" id="turn" style="margin-left:18px">👤 A codes · B checks</span>
+  <button class="btn light" id="levelsBtn" style="margin-left:auto;min-height:44px">🗺 Levels</button>
+  <img src="img/quantum-plus.png" alt="Quantum+" style="margin-left:14px">
+</div>
+<main>
+  <div class="mapbox"><canvas id="map"></canvas><div id="msg"></div></div>
+  <div class="panel">
+    <div class="ptitle"><span>🧩 Your code</span><span id="count" style="color:var(--ink);font-weight:600">0 blocks</span></div>
+    <div id="prog"></div>
+    <div class="edit hidden" id="edit"><button id="less">−</button><b id="num">1</b><button id="more">+</button><button id="up">▲</button><button id="down">▼</button><button id="del" style="background:#FDE2E2">🗑</button></div>
+    <div class="runrow">
+      <button class="btn" id="run" style="background:var(--green)">▶ Run</button>
+      <button class="btn light" id="stop">⏹ Reset</button>
+      <button class="btn light" id="clear">🗑 Clear</button>
+      <button class="btn light" id="speed">🐢 Slow</button>
+    </div>
+  </div>
+  <div class="panel pal" id="pal">
+    <div class="ptitle">Blocks</div>
+    <button data-op="fwd" style="background:#0084C0">▶ Forward</button>
+    <button data-op="left" style="background:#00B2A9">↰ Turn left</button>
+    <button data-op="right" style="background:#00B2A9">↱ Turn right</button>
+    <button data-op="rep" style="background:#7C5CF2">🔁 Repeat</button>
+    <button data-op="honk" style="background:#FF7A00">📯 Honk</button>
+    <button data-op="wait" style="background:#E5484D">🚦 Wait for green</button>
+    <p class="hint" id="tip" style="margin-top:auto"></p>
+  </div>
+</main>
+<div class="modal hidden" id="modal"><div class="box" id="mbox"></div></div>
+<script src="common.js"></script>
+<script>
+// ===== levels (8 x 6). # building  X Lotus Tower  . road  S start  P passenger  G goal  C cow  L traffic light
+const LEVELS = [
+  { name: 'First ride', dir: 1, best: 1, tip: 'Tap ▶ Forward, then tap it again in your code and use + to drive further.',
+    map: ['########', '########', '#S...G##', '########', '########', '########'] },
+  { name: 'Turn the corner', dir: 1, best: 3, tip: 'Turns are from the tuk-tuk\'s point of view: its right, not yours!',
+    map: ['########', '#S...###', '####.###', '####.###', '####G###', '########'] },
+  { name: 'Pick up a passenger', dir: 0, best: 3, tip: 'Drive over 🧍 to pick them up, then go to the 🏁.',
+    map: ['########', '#....G##', '#P######', '#.######', '#S######', '########'] },
+  { name: 'Zig-zag stairs', dir: 1, best: 5, tip: '🔁 Repeat: put 4 blocks inside and run them 3 times. Fewer blocks = more stars!',
+    map: ['########', '####G###', '###..###', '##..####', '#S.#####', '########'] },
+  { name: 'Around the Lotus Tower', dir: 1, best: 3, tip: 'Every side of the square is the same: drive, then turn. Repeat it!',
+    map: ['########', '#S...###', '#.XX.###', '#.XX.###', '#G...###', '########'] },
+  { name: 'Moo! A cow on the road', dir: 1, best: 3, tip: 'Stop right in front of the 🐄 and 📯 Honk. Then drive on.',
+    map: ['########', '########', '#S.C..G#', '########', '########', '########'] },
+  { name: 'Traffic light', dir: 1, best: 3, tip: 'Red means stop! Use 🚦 Wait for green just before the light.',
+    map: ['########', '########', '#S.L..G#', '########', '########', '########'] },
+  { name: 'Two passengers', dir: 0, best: 5, tip: 'Pick up BOTH passengers before the finish flag.',
+    map: ['########', '#......#', '#P####.#', '#.####P#', '#S####G#', '########'] },
+  { name: 'Kandy hill road', dir: 1, best: 5, tip: 'Find the pattern that repeats, put it in 🔁 Repeat.',
+    map: ['########', '#S..####', '###...##', '#####...', '#######G', '########'] },
+  { name: 'Grand Colombo challenge', dir: 1, best: 6, phase: 1, tip: 'Cow, passenger and a traffic light. Plan first, then code!',
+    map: ['########', '######G#', '######L#', '######P#', '#S.C...#', '########'] },
+];
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0], COLS = 8, ROWS = 6;
+const UNLOCK = { fwd: 0, left: 1, right: 1, rep: 3, honk: 5, wait: 6 };
+const BLOCK = { fwd: ['▶ Forward', '#0084C0'], left: ['↰ Turn left', '#00B2A9'], right: ['↱ Turn right', '#00B2A9'],
+  rep: ['🔁 Repeat', '#7C5CF2'], honk: ['📯 Honk', '#FF7A00'], wait: ['🚦 Wait for green', '#E5484D'] };
+
+let lvl = 0, world = null, prog = [], target = null, sel = null, uid = 0, running = false, stopFlag = false, fast = false;
+let stars = {};
+try { stars = JSON.parse(localStorage.getItem('qp-tuktuk-stars') || '{}'); } catch (e) {}
+const saveStars = () => { try { localStorage.setItem('qp-tuktuk-stars', JSON.stringify(stars)); } catch (e) {} };
+
+// ===== world
+function loadWorld() {
+  const L = LEVELS[lvl], w = { phase: L.phase || 0, tiles: L.map.map(r => r.split('')), pass: [], cows: [], lights: [], dir: L.dir, tick: 0, picked: 0, gone: [] };
+  w.tiles.forEach((row, y) => row.forEach((c, x) => {
+    if (c === 'S') { w.x = x; w.y = y; } if (c === 'G') w.goal = [x, y];
+    if (c === 'P') w.pass.push([x, y]); if (c === 'C') w.cows.push([x, y]); if (c === 'L') w.lights.push([x, y]);
+  }));
+  w.px = w.x; w.py = w.y; w.ang = w.dir * Math.PI / 2;
+  world = w;
+}
+const lightGreen = t => Math.floor((t + (world.phase || 0)) / 2) % 2 === 0;   // 2 ticks green, 2 ticks red
+const blocked = (x, y) => x < 0 || y < 0 || x >= COLS || y >= ROWS || '#X'.includes(world.tiles[y][x]);
+
+// ===== drawing
+const cv = $('#map'), g = cv.getContext('2d');
+const HOUSE = ['#F6C343', '#E5484D', '#7C5CF2', '#0084C0', '#FF7A00', '#E8467C', '#00B2A9'];
+function draw(t) {
+  const box = cv.parentElement.getBoundingClientRect(), T = Math.floor(Math.min((box.width - 16) / COLS, (box.height - 70) / ROWS));
+  const W = T * COLS, H = T * ROWS, dpr = devicePixelRatio;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#9ED58B'; g.fillRect(0, 0, W, H);
+  const rr = (x, y, w, h, r, c) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = c; g.fill(); };
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const c = world.tiles[y][x], X = x * T, Y = y * T;
+    if (c === '#') {
+      if ((x * 7 + y * 3) % 5 === 0) { g.fillStyle = '#3E8E41'; g.beginPath(); g.arc(X + T / 2, Y + T / 2, T * 0.32, 0, 7); g.fill(); g.fillStyle = '#2E7D32'; g.beginPath(); g.arc(X + T * 0.4, Y + T * 0.42, T * 0.16, 0, 7); g.fill(); }
+      else { const col = HOUSE[(x * 5 + y * 11) % HOUSE.length]; rr(X + T * 0.1, Y + T * 0.12, T * 0.8, T * 0.76, 10, col); rr(X + T * 0.1, Y + T * 0.12, T * 0.8, T * 0.2, 8, 'rgba(0,0,0,.18)');
+        g.fillStyle = 'rgba(255,255,255,.75)'; for (const [a, b] of [[0.25, 0.45], [0.55, 0.45], [0.25, 0.65], [0.55, 0.65]]) g.fillRect(X + T * a, Y + T * b, T * 0.18, T * 0.12); }
+      continue;
+    }
+    if (c === 'X') continue;
+    rr(X + 1, Y + 1, T - 2, T - 2, 6, '#5F6B7A');
+    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.setLineDash([T * 0.12, T * 0.1]);
+    const road = (ax, ay) => ax >= 0 && ay >= 0 && ax < COLS && ay < ROWS && !'#X'.includes(world.tiles[ay][ax]);
+    g.beginPath();
+    if (road(x - 1, y) || road(x + 1, y)) { g.moveTo(X + (road(x - 1, y) ? 0 : T / 2), Y + T / 2); g.lineTo(X + (road(x + 1, y) ? T : T / 2), Y + T / 2); }
+    if (road(x, y - 1) || road(x, y + 1)) { g.moveTo(X + T / 2, Y + (road(x, y - 1) ? 0 : T / 2)); g.lineTo(X + T / 2, Y + (road(x, y + 1) ? T : T / 2)); }
+    g.stroke(); g.setLineDash([]);
+  }
+  // Lotus Tower (centre of the X tiles)
+  const xs = []; world.tiles.forEach((row, y) => row.forEach((c, x) => c === 'X' && xs.push([x, y])));
+  if (xs.length) {
+    const cx = (Math.min(...xs.map(p => p[0])) + Math.max(...xs.map(p => p[0])) + 1) / 2 * T, cy = (Math.min(...xs.map(p => p[1])) + Math.max(...xs.map(p => p[1])) + 1) / 2 * T;
+    rr(cx - T, cy - T, 2 * T, 2 * T, 18, '#C8E6B8');
+    g.fillStyle = '#7C5CF2'; g.beginPath(); g.moveTo(cx - T * 0.12, cy + T * 0.8); g.lineTo(cx - T * 0.05, cy - T * 0.4); g.lineTo(cx + T * 0.05, cy - T * 0.4); g.lineTo(cx + T * 0.12, cy + T * 0.8); g.fill();
+    g.fillStyle = '#E8467C'; for (const a of [-0.6, -0.2, 0.2, 0.6]) { g.beginPath(); g.ellipse(cx + a * T * 0.35, cy - T * 0.55, T * 0.1, T * 0.22, a, 0, 7); g.fill(); }
+    g.fillStyle = '#00234C'; g.font = `700 ${T * 0.17}px Poppins`; g.textAlign = 'center'; g.fillText('Lotus Tower', cx, cy + T * 0.95);
+  }
+  const emoji = (e, x, y, s = 0.6) => { g.font = `${T * s}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, x * T + T / 2, y * T + T / 2 + 2); };
+  // goal
+  if (world.goal) { const [gx, gy] = world.goal; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : '#111'; g.fillRect(gx * T + T * 0.2 + i * T * 0.15, gy * T + T * 0.2 + j * T * 0.15, T * 0.15, T * 0.15); } }
+  for (const [x, y] of world.pass) emoji('🧍', x, y, 0.62);
+  for (const [x, y] of world.cows) emoji('🐄', x, y, 0.62);
+  for (const k of world.gone) { k.a = Math.min(1, k.a + 0.04); g.globalAlpha = 1 - k.a; emoji('🐄', k.x + k.a * 0.6, k.y - k.a * 0.6, 0.62); g.globalAlpha = 1; }
+  for (const [x, y] of world.lights) {
+    const on = lightGreen(world.tick);
+    rr(x * T + T * 0.66, y * T + T * 0.08, T * 0.26, T * 0.5, 6, '#222');
+    g.fillStyle = on ? '#333' : '#FF3B30'; g.beginPath(); g.arc(x * T + T * 0.79, y * T + T * 0.21, T * 0.08, 0, 7); g.fill();
+    g.fillStyle = on ? '#34C759' : '#333'; g.beginPath(); g.arc(x * T + T * 0.79, y * T + T * 0.44, T * 0.08, 0, 7); g.fill();
+    g.fillStyle = on ? 'rgba(52,199,89,.25)' : 'rgba(255,59,48,.25)'; g.fillRect(x * T + 2, y * T + 2, T - 4, T - 4);
+  }
+  // tuk-tuk (top view), smooth position + angle
+  g.save(); g.translate((world.px + 0.5) * T, (world.py + 0.5) * T); g.rotate(world.ang);
+  const s = T / 100;
+  g.fillStyle = '#111'; for (const [wx, wy] of [[-26, 24], [26, 24], [0, -38]]) { g.beginPath(); g.roundRect((wx - 6) * s, (wy - 9) * s, 12 * s, 18 * s, 3 * s); g.fill(); }
+  g.fillStyle = '#FFC400'; g.beginPath(); g.moveTo(-12 * s, -40 * s); g.lineTo(12 * s, -40 * s); g.lineTo(28 * s, 0); g.lineTo(28 * s, 32 * s); g.lineTo(-28 * s, 32 * s); g.lineTo(-28 * s, 0); g.closePath(); g.fill();
+  g.fillStyle = '#1E7B3C'; g.beginPath(); g.roundRect(-24 * s, -8 * s, 48 * s, 38 * s, 8 * s); g.fill();
+  g.fillStyle = '#BFE6F7'; g.fillRect(-14 * s, -30 * s, 28 * s, 12 * s);
+  g.restore();
+  if (world.picked) { g.font = `700 ${T * 0.2}px Poppins`; g.fillStyle = '#00234C'; g.textAlign = 'center'; g.fillText('👥' + world.picked, (world.px + 0.5) * T, (world.py + 0.05) * T); }
+  requestAnimationFrame(draw);
+}
+
+// ===== sounds
+let ac = null;
+function sfx(kind) {
+  try {
+    ac = ac || new AudioContext(); const t = ac.currentTime;
+    const tone = (type, f0, f1, dur, vol, at = 0) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); if (f1) o.frequency.linearRampToValueAtTime(f1, t + at + dur);
+      v.gain.setValueAtTime(vol, t + at); v.gain.exponentialRampToValueAtTime(0.001, t + at + dur); o.connect(v).connect(ac.destination); o.start(t + at); o.stop(t + at + dur + 0.02); };
+    if (kind === 'move') tone('sawtooth', 70, 90, 0.18, 0.12);
+    if (kind === 'turn') tone('square', 300, 0, 0.06, 0.06);
+    if (kind === 'honk') { tone('square', 440, 0, 0.16, 0.15); tone('square', 550, 0, 0.18, 0.15, 0.2); }
+    if (kind === 'pick') { tone('sine', 880, 0, 0.12, 0.2); tone('sine', 1320, 0, 0.2, 0.2, 0.1); }
+    if (kind === 'bad') tone('sawtooth', 220, 80, 0.45, 0.2);
+    if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0, 0.25, 0.2, i * 0.12));
+  } catch (e) {}
+}
+
+// ===== program editing (tap to add; tap a block to select it)
+function count(list) { return list.reduce((n, b) => n + 1 + (b.body ? count(b.body) : 0), 0); }
+function findParent(id, list = prog) { for (const b of list) { if (b.id === id) return list; if (b.body) { const r = findParent(id, b.body); if (r) return r; } } return null; }
+function add(op) {
+  if (running) return;
+  if (count(prog) >= 20) return say('Maximum 20 blocks. Try 🔁 Repeat!', 'bad');
+  const b = { id: ++uid, op, n: op === 'fwd' ? 1 : op === 'rep' ? 2 : undefined };
+  if (op === 'rep') b.body = [];
+  (target ? target.body : prog).push(b);
+  sel = b; if (op === 'rep') target = b;
+  renderProg(); say('');
+}
+function renderProg() {
+  const box = $('#prog'); box.innerHTML = '';
+  const build = (list, parent) => {
+    for (const b of list) {
+      const d = document.createElement('div'); d.className = 'blk' + (b === sel ? ' sel' : ''); d.dataset.id = b.id; d.style.background = BLOCK[b.op][1];
+      d.innerHTML = BLOCK[b.op][0] + (b.n !== undefined ? `<span class="cnt">${b.op === 'rep' ? '×' : ''}${b.n}</span>` : '');
+      d.onclick = e => { e.stopPropagation(); sel = b; target = b.op === 'rep' ? b : (findParent(b.id) === prog ? null : target); renderProg(); };
+      parent.appendChild(d);
+      if (b.body) {
+        const l = document.createElement('div'); l.className = 'loop' + (b === target ? ' target' : '');
+        if (!b.body.length) l.innerHTML = '<div class="hint">New blocks go in here ↓</div>';
+        build(b.body, l); parent.appendChild(l);
+        l.onclick = e => { e.stopPropagation(); target = b; sel = b; renderProg(); };
+      }
+    }
+  };
+  build(prog, box);
+  if (target) { const end = document.createElement('button'); end.className = 'btn light'; end.style.minHeight = '40px'; end.textContent = '⤴ Done with Repeat'; end.onclick = e => { e.stopPropagation(); target = null; renderProg(); }; box.appendChild(end); }
+  $('#count').textContent = count(prog) + ' blocks';
+  $('#edit').classList.toggle('hidden', !sel);
+  if (sel) { $('#num').textContent = sel.n ?? '·'; $('#less').disabled = $('#more').disabled = sel.n === undefined; }
+}
+$('#prog').onclick = () => { sel = null; target = null; renderProg(); };
+$('#less').onclick = () => { if (sel && sel.n > 1) { sel.n--; renderProg(); } };
+$('#more').onclick = () => { if (sel && sel.n < (sel.op === 'rep' ? 9 : 5)) { sel.n++; renderProg(); } };
+$('#del').onclick = () => { if (!sel || running) return; const p = findParent(sel.id); p.splice(p.indexOf(sel), 1); if (target === sel) target = null; sel = null; renderProg(); };
+$('#up').onclick = () => move(-1); $('#down').onclick = () => move(1);
+function move(d) { if (!sel || running) return; const p = findParent(sel.id), i = p.indexOf(sel), j = i + d; if (j < 0 || j >= p.length) return; [p[i], p[j]] = [p[j], p[i]]; renderProg(); }
+document.querySelectorAll('#pal button').forEach(b => (b.onclick = () => add(b.dataset.op)));
+
+// ===== running the code
+const STOP = Symbol('stop'), FAIL = Symbol('fail');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const stepMs = () => (fast ? 220 : 480);
+function mark(b, cls) { document.querySelectorAll('.blk.' + cls).forEach(e => e.classList.remove(cls)); if (b) { const e = document.querySelector(`.blk[data-id="${b.id}"]`); if (e) { e.classList.add(cls); e.scrollIntoView({ block: 'nearest' }); } } }
+function say(text, kind = '') { const m = $('#msg'); m.textContent = text; m.className = kind; m.style.display = text ? '' : 'none'; }
+function fail(text, b) { sfx('bad'); mark(b, 'err'); say(text + ' Fix the red block and try again.', 'bad'); throw FAIL; }
+function tween(fx, fy, fa) {
+  const x0 = world.px, y0 = world.py, a0 = world.ang, ms = stepMs() * 0.85;
+  return new Promise(res => { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / ms), e = k * k * (3 - 2 * k);
+    world.px = x0 + (fx - x0) * e; world.py = y0 + (fy - y0) * e; world.ang = a0 + (fa - a0) * e; k < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+}
+async function forwardOne(b) {
+  const nx = world.x + DX[world.dir], ny = world.y + DY[world.dir];
+  if (blocked(nx, ny)) { await tween(world.x + DX[world.dir] * 0.3, world.y + DY[world.dir] * 0.3, world.ang); fail('💥 Crash! The tuk-tuk hit a building.', b); }
+  if (world.cows.some(([x, y]) => x === nx && y === ny)) { await tween(world.x + DX[world.dir] * 0.25, world.y + DY[world.dir] * 0.25, world.ang); fail('🐄 Moo! A cow is on the road. Honk 📯 first.', b); }
+  world.tick++;
+  if (world.lights.some(([x, y]) => x === nx && y === ny) && !lightGreen(world.tick)) { await tween(nx, ny, world.ang); fail('🚨 You drove through a RED light!', b); }
+  sfx('move'); await tween(nx, ny, world.ang); world.x = nx; world.y = ny;
+  const pi = world.pass.findIndex(([x, y]) => x === nx && y === ny);
+  if (pi >= 0) { world.pass.splice(pi, 1); world.picked++; sfx('pick'); say('🧍 Passenger picked up!', 'good'); }
+  if (world.goal[0] === nx && world.goal[1] === ny) {
+    if (world.pass.length) say('🏁 Pick up all the passengers first!', 'bad'); else throw 'WIN';
+  }
+}
+async function doBlock(b) {
+  if (stopFlag) throw STOP;
+  mark(b, 'run');
+  if (b.op === 'fwd') for (let i = 0; i < b.n; i++) { if (stopFlag) throw STOP; await forwardOne(b); }
+  if (b.op === 'left' || b.op === 'right') { world.dir = (world.dir + (b.op === 'left' ? 3 : 1)) % 4; sfx('turn'); world.tick++; await tween(world.x, world.y, world.ang + (b.op === 'left' ? -1 : 1) * Math.PI / 2); await sleep(60); }
+  if (b.op === 'honk') {
+    sfx('honk'); const nx = world.x + DX[world.dir], ny = world.y + DY[world.dir], ci = world.cows.findIndex(([x, y]) => x === nx && y === ny);
+    if (ci >= 0) { const [cx, cy] = world.cows.splice(ci, 1)[0]; world.gone.push({ x: cx, y: cy, a: 0 }); say('🐄 The cow walked away. Road clear!', 'good'); }
+    world.tick++; await sleep(stepMs());
+  }
+  if (b.op === 'wait') { do { world.tick++; await sleep(stepMs() * 0.6); } while (!lightGreen(world.tick + 1)); }
+}
+async function exec(list) {
+  for (const b of list) {
+    if (b.op === 'rep') { mark(b, 'run'); for (let i = 0; i < b.n; i++) await exec(b.body); }
+    else await doBlock(b);
+  }
+}
+async function run() {
+  if (running) return;
+  if (!prog.length) return say('Add some blocks first: tap ▶ Forward.', 'bad');
+  loadWorld(); running = true; stopFlag = false; sel = null; target = null; renderProg(); say('🛺 Driving…');
+  $('#run').disabled = true;
+  try { await exec(prog); mark(null, 'run'); say('🤔 The code finished, but the tuk-tuk is not at the 🏁. Add more blocks!', 'bad'); sfx('bad'); }
+  catch (e) { if (e === 'WIN') win(); }
+  running = false; $('#run').disabled = false;
+}
+function win() {
+  mark(null, 'run'); sfx('win');
+  const n = count(prog), best = LEVELS[lvl].best, st = n <= best ? 3 : n <= best + 2 ? 2 : 1;
+  stars[lvl] = Math.max(stars[lvl] || 0, st); saveStars();
+  say('🏁 You made it!', 'good');
+  modal(`<div style="font-size:54px">🛺💨</div><h1>Level ${lvl + 1} complete!</h1>
+    <div class="stars">${'⭐'.repeat(st)}${'☆'.repeat(3 - st)}</div>
+    <p class="hint">You used <b>${n}</b> block${n > 1 ? 's' : ''}. ${st < 3 ? `The best solution uses <b>${best}</b>. Can you find it? 🔁 Repeat helps!` : 'Perfect code: as short as possible!'}</p>
+    <p class="hint" style="margin-top:8px">Now swap: the other player codes the next level.</p>
+    <div class="row" style="justify-content:center;margin-top:16px">
+      ${st < 3 ? '<button class="btn light" onclick="closeModal()">🔁 Try fewer blocks</button>' : ''}
+      ${lvl < LEVELS.length - 1 ? '<button class="btn" style="background:var(--green)" onclick="closeModal();setLevel(lvl+1)">Next level ▶</button>' : '<button class="btn" style="background:var(--orange)" onclick="closeModal();showLevels()">🏆 All levels done!</button>'}
+    </div>`);
+}
+function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); }
+
+function setLevel(i) {
+  lvl = i; prog = []; target = null; sel = null; stopFlag = true; running = false; $('#run').disabled = false;
+  loadWorld(); renderProg();
+  const L = LEVELS[i];
+  $('#lvlName').textContent = `Level ${i + 1} of ${LEVELS.length} · ${L.name}`;
+  $('#turn').textContent = i % 2 ? '👤 B codes · A checks' : '👤 A codes · B checks';
+  $('#tip').textContent = '💡 ' + L.tip;
+  document.querySelectorAll('#pal button').forEach(b => (b.disabled = UNLOCK[b.dataset.op] > i));
+  const nu = Object.entries(UNLOCK).filter(([, v]) => v === i && i > 0).map(([k]) => BLOCK[k][0]);
+  say(nu.length ? '✨ New block: ' + nu.join(', ') : L.name);
+}
+function showLevels() {
+  const done = i => stars[i] > 0;
+  modal(`<h1>🗺 Colombo levels</h1><p class="hint">Finish a level to unlock the next one.</p>
+    <div class="levels">${LEVELS.map((L, i) => `<button ${i > 0 && !done(i - 1) && !done(i) ? 'disabled' : ''} class="${done(i) ? 'done' : ''}" onclick="closeModal();setLevel(${i})">${i + 1}<small>${'⭐'.repeat(stars[i] || 0) || '·'}</small></button>`).join('')}</div>
+    <div class="row" style="justify-content:center"><button class="btn light" onclick="closeModal()">Close</button>
+    <button class="btn" style="background:var(--red)" onclick="if(confirmReset()){closeModal();setLevel(0)}">🔄 New players</button></div>`);
+}
+function confirmReset() { stars = {}; saveStars(); return true; }
+
+$('#run').onclick = run;
+$('#stop').onclick = () => { stopFlag = true; mark(null, 'run'); mark(null, 'err'); setTimeout(() => { running = false; $('#run').disabled = false; loadWorld(); say('Reset. Change your code and ▶ Run again.'); }, 50); };
+$('#clear').onclick = () => { if (running) return; prog = []; target = null; sel = null; renderProg(); loadWorld(); say(''); };
+$('#speed').onclick = () => { fast = !fast; $('#speed').textContent = fast ? '🐇 Fast' : '🐢 Slow'; };
+$('#levelsBtn').onclick = showLevels;
+setLevel(0); requestAnimationFrame(draw);
+</script>
+</body>
+</html>

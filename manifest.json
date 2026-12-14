@@ -1,0 +1,10 @@
+{
+  "name": "Quantum+ Make-it",
+  "short_name": "Make-it",
+  "start_url": "index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#ffffff",
+  "theme_color": "#00234C",
+  "icons": [{ "src": "img/quantum-plus.png", "sizes": "any", "type": "image/png" }]
+}

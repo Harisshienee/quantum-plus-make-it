@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Colour-to-Life AR</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  main { display: grid; grid-template-columns: 1fr 250px; gap: 16px; padding: 16px; height: calc(100% - 70px) }
+  .view { position: relative; border-radius: 20px; overflow: hidden; background: radial-gradient(circle at 50% 45%, #4A2F36, #1B1220) }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+  #status { position: absolute; left: 14px; top: 14px; z-index: 2 }
+  aside { display: flex; flex-direction: column; gap: 12px }
+  #modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px }
+  #modes button { height: 44px; border-radius: 14px; background: var(--chip); font-size: 22px }
+  #modes button.on { background: var(--pink); box-shadow: 0 0 0 3px #f9c6d8 }
+  #texView { width: min(100%, 30vh); aspect-ratio: 1; align-self: center; border-radius: 12px; background: var(--chip) }
+</style>
+</head>
+<body>
+<div class="top">
+  <button class="back" onclick="location.href='index.html'">←</button>
+  <div class="no" style="background:var(--pink)">18</div>
+  <div><h1>Colour-to-Life AR</h1><div class="tag">Colour a sheet, scan it, and it comes alive in 3D with your colours.</div></div>
+  <img src="img/quantum-plus.png" alt="Quantum+">
+</div>
+<main>
+  <div class="view">
+    <span class="pill" id="status">🎲 Example colours: yours will be different!</span>
+    <canvas id="bg"></canvas>
+    <canvas id="gl"></canvas>
+    <video id="cam" playsinline muted class="hidden"></video>
+  </div>
+  <aside>
+    <div id="modes"></div>
+    <b id="charName" style="font-size:15px">🏮 Vesak Lantern</b>
+    <button class="btn" id="start" style="background:var(--pink)">📷 Start AR camera</button>
+    <label class="btn light">🖼 Use a photo <input id="file" type="file" accept="image/*" hidden></label>
+    <p class="hint">Lay the sheet flat, the right way up. Show the <b>whole black border</b>.</p>
+    <canvas id="texView" width="256" height="256"></canvas>
+    <p class="hint">↑ What the tablet reads from your paper, live. <b>Your colours, your choice!</b></p>
+    <button class="btn light" id="shuffle">🎲 Try other colours</button>
+    <a class="btn light" id="print" href="lantern-sheet.html" style="margin-top:auto">🖨 Print this sheet</a>
+  </aside>
+</main>
+<script src="vendor/three.min.js"></script>
+<script src="characters.js"></script>
+<script src="common.js"></script>
+<script src="ar-core.js"></script>
+<script>
+// ===== sheet layout (must match lantern-sheet.html): outer border = unit square, hexagon centre (0.5, 0.45), radius 0.33
+const HC = [0.5, 0.45], HR = 0.33;
+const HEX = (k, r = HR) => [HC[0] + r * Math.cos((k * 60 - 90) * Math.PI / 180), HC[1] + r * Math.sin((k * 60 - 90) * Math.PI / 180)];
+const CENTROIDS = [...Array(6)].map((_, k) => { const a = HEX(k), b = HEX(k + 1); return [(HC[0] + a[0] + b[0]) / 3, (HC[1] + a[1] + b[1]) / 3]; });
+
+const bg = $('#bg'), g = bg.getContext('2d'), cam = $('#cam');
+let source = null, corners = null, lost = 99, frameNo = 0, foundAt = -1;
+
+// ===== 1-2. TRACK the black border + homography + pose: see ar-core.js
+function previewPose(t, W, H) {   // virtual camera looking down at a sheet on a table
+  const f = Math.max(W, H) * 0.9, b = 0.95 + Math.sin(t / 3000) * 0.1, a = Math.sin(t / 4000) * 0.35;
+  const r1 = [Math.cos(a), Math.sin(a) * Math.cos(b), -Math.sin(a) * Math.sin(b)];
+  const r2 = [-Math.sin(a), Math.cos(a) * Math.cos(b), -Math.cos(a) * Math.sin(b)];
+  return { r1, r2, r3: cross(r1, r2), f, cx: W / 2, cy: H * 0.62, t: [0, 1, 2].map(i => (i === 2 ? 2.1 : 0) - HC[0] * r1[i] - 0.5 * r2[i]) };
+}
+function project(P, x, y, z) {  // used for the preview paper
+  const up = P.r3[2] > 0 ? -1 : 1, v = [0, 1, 2].map(i => x * P.r1[i] + y * P.r2[i] + up * z * P.r3[i] + P.t[i]);
+  return [P.f * v[0] / v[2] + P.cx, P.f * v[1] / v[2] + P.cy];
+}
+
+// ===== 3. COLOUR: unwarp the paper into a texture (exactly what the student coloured)
+const TS = 512, tex = document.createElement('canvas'); tex.width = tex.height = TS;
+const tx = tex.getContext('2d', { willReadFrequently: true }), fc = document.createElement('canvas'), fx = fc.getContext('2d', { willReadFrequently: true });
+function extract(src, sw, sh, srcCorners) {
+  const k = Math.min(1, 960 / sw), FW = Math.round(sw * k), FH = Math.round(sh * k);
+  fc.width = FW; fc.height = FH; fx.drawImage(src, 0, 0, FW, FH);
+  const fd = fx.getImageData(0, 0, FW, FH).data, H = homography(srcCorners.map(p => [p[0] * k, p[1] * k]));
+  const at = (u, v) => { const w = H[2][0] * u + H[2][1] * v + 1, x = ((H[0][0] * u + H[0][1] * v + H[0][2]) / w) | 0, y = ((H[1][0] * u + H[1][1] * v + H[1][2]) / w) | 0;
+    return x < 0 || y < 0 || x >= FW || y >= FH ? -1 : (y * FW + x) * 4; };
+  // paper white balance from the 4 empty corners
+  let wr = 0, wg = 0, wb = 0, n = 0;
+  for (const [u, v] of [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+    const p = at(u + i * 0.01, v + j * 0.01); if (p >= 0) { wr += fd[p]; wg += fd[p + 1]; wb += fd[p + 2]; n++; } }
+  if (!n) return false;
+  const kr = 255 / Math.max(60, wr / n), kg = 255 / Math.max(60, wg / n), kb = 255 / Math.max(60, wb / n);
+  const img = tx.createImageData(TS, TS), o = img.data;
+  for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
+    const p = at((x + 0.5) / TS, (y + 0.5) / TS), q = (y * TS + x) * 4;
+    if (p < 0) { o[q] = o[q + 1] = o[q + 2] = 255; o[q + 3] = 255; continue; }
+    let r = fd[p] * kr, gg = fd[p + 1] * kg, b = fd[p + 2] * kb;
+    const m = (r + gg + b) / 3;                     // crayon colours look dull on camera: boost saturation
+    r = m + (r - m) * 1.45; gg = m + (gg - m) * 1.45; b = m + (b - m) * 1.45;
+    o[q] = r; o[q + 1] = gg; o[q + 2] = b; o[q + 3] = 255;
+  }
+  tx.putImageData(img, 0, 0);
+  return true;
+}
+function panelColours() {
+  const d = tx.getImageData(0, 0, TS, TS).data;
+  return CENTROIDS.map(([u, v]) => { let r = 0, gg = 0, b = 0, n = 0;
+    for (let i = -6; i <= 6; i += 2) for (let j = -6; j <= 6; j += 2) { const q = (((v * TS) | 0) + j) * TS * 4 + (((u * TS) | 0) + i) * 4;
+      if (d[q] + d[q + 1] + d[q + 2] < 650) { r += d[q]; gg += d[q + 1]; b += d[q + 2]; n++; } }
+    return n ? new THREE.Color(r / n / 255, gg / n / 255, b / n / 255) : new THREE.Color(1, 1, 1); });
+}
+function defaultTexture() {  // a sample colouring for the preview
+  if (mode !== 'lantern') { tx.fillStyle = '#fff'; tx.fillRect(0, 0, TS, TS); drawChar(tx, TS, CH[mode], 'random'); return; }
+  const cols = [...Array(6)].map(randomColour);
+  tx.fillStyle = '#fff'; tx.fillRect(0, 0, TS, TS);
+  for (let k = 0; k < 6; k++) {
+    const a = HEX(k), b = HEX(k + 1);
+    tx.beginPath(); tx.moveTo(HC[0] * TS, HC[1] * TS); tx.lineTo(a[0] * TS, a[1] * TS); tx.lineTo(b[0] * TS, b[1] * TS); tx.closePath();
+    tx.fillStyle = cols[k]; tx.fill(); tx.strokeStyle = '#111'; tx.lineWidth = 2; tx.stroke();
+    const m = HEX(k + 0.5, 0.2); tx.fillStyle = 'rgba(255,255,255,.85)';
+    for (let i = 0; i < 6; i++) { tx.beginPath(); tx.arc(m[0] * TS + 9 * Math.cos(i), m[1] * TS + 9 * Math.sin(i), 2.6, 0, 7); tx.fill(); }
+  }
+}
+
+// ===== 4. THE 3D LANTERN (Three.js): student's texture on every face
+const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), alpha: true, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+const scene = new THREE.Scene(), camera = new THREE.Camera();
+const anchor = new THREE.Group(); anchor.matrixAutoUpdate = false; scene.add(anchor);   // the paper
+const texture = new THREE.CanvasTexture(tex);
+const S = 0.13, BH = 0.07, AP = 0.18, A = 0.3;
+const uv = ([u, v]) => [u, 1 - v];
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+function lanternGeometry() {
+  const pos = [], uvs = [], ring = (k, z) => [S * Math.cos((k * 60 - 90) * Math.PI / 180), S * Math.sin((k * 60 - 90) * Math.PI / 180), z];
+  const tri = (p, q) => { p.forEach(v => pos.push(...v)); q.forEach(v => uvs.push(...uv(v))); };
+  for (let k = 0; k < 6; k++) {
+    const pa = HEX(k), pb = HEX(k + 1), ia = lerp(HC, pa, 0.35), ib = lerp(HC, pb, 0.35);
+    const t0 = ring(k, BH), t1 = ring(k + 1, BH), b0 = ring(k, -BH), b1 = ring(k + 1, -BH);
+    tri([t0, t1, b1], [pa, pb, ib]); tri([t0, b1, b0], [pa, ib, ia]);                      // side: the outer part of the panel
+    tri([[0, 0, AP], t0, t1], [HC, pa, pb]);                                                 // top pyramid: whole panel
+    tri([[0, 0, -AP], b1, b0], [HC, pb, pa]);                                                // bottom pyramid: whole panel
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return geo;
+}
+const lantern = new THREE.Group(); anchor.add(lantern);
+const body = new THREE.Group(); lantern.add(body);
+const geo = lanternGeometry();
+const mat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+body.add(new THREE.Mesh(geo, mat));
+body.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x00234C })));
+
+function radialTexture(stops) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  stops.forEach(([o, col]) => gr.addColorStop(o, col)); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+}
+const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture([[0, 'rgba(255,210,90,.9)'], [0.4, 'rgba(255,170,0,.35)'], [1, 'rgba(255,150,0,0)']]),
+  blending: THREE.AdditiveBlending, depthWrite: false }));
+glow.scale.set(0.75, 0.75, 1); lantern.add(glow);
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), new THREE.MeshBasicMaterial({ map: radialTexture([[0, 'rgba(0,0,0,.45)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false }));
+shadow.position.set(HC[0], HC[1], 0.002); anchor.add(shadow);
+
+// tails: 6 paper ribbons hanging from the bottom tip
+const tails = [];
+for (let i = 0; i < 6; i++) {
+  const rg = new THREE.PlaneGeometry(0.014, 0.16); rg.translate(0, -0.08, 0); rg.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+  const a = i * Math.PI / 3; m.position.set(Math.cos(a) * 0.02, Math.sin(a) * 0.02, -AP + 0.01); m.rotation.z = a;
+  body.add(m); tails.push(m);
+}
+// sparkles rising around the lantern
+const SP = 50, spPos = new Float32Array(SP * 3), spSeed = [...Array(SP)].map(() => Math.random());
+const sparkles = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spPos, 3)),
+  new THREE.PointsMaterial({ size: 0.018, map: radialTexture([[0, '#fff'], [0.3, 'rgba(255,220,120,.9)'], [1, 'rgba(255,200,80,0)']]),
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+lantern.add(sparkles);
+
+// ===== 5. CHARACTERS (Quiver-style; shapes shared with sheet.html via characters.js)
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(0.4, 0.8, 1); scene.add(sun);
+const CH = Object.fromEntries(CHARS.map(c => [c.key, c])), models = {}, SC = 0.72;
+const wrap = new THREE.Group(); anchor.add(wrap);
+const charShadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), shadow.material); charShadow.position.set(0.5, 0.5, 0.002); anchor.add(charShadow);
+let model = null, tapAt = -1e9;
+
+// particles (fire, rocket flame, sparkles) live in the character's space
+const PN = 400, pPos = new Float32Array(PN * 3), pVel = new Float32Array(PN * 3), pLife = new Float32Array(PN); let pCount = 0, lastT = 0;
+const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setDrawRange(0, 0);
+const pMat = new THREE.PointsMaterial({ size: 0.045, map: radialTexture([[0, '#fff'], [0.35, 'rgba(255,255,255,.8)'], [1, 'rgba(255,255,255,0)']]),
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: 0xff7a00 });
+wrap.add(new THREE.Points(pGeo, pMat));
+const PK = { fire: { n: 7, col: 0xff6a00, v: () => [0.55 + Math.random() * 0.3, (Math.random() - 0.5) * 0.2, 0.05 + (Math.random() - 0.5) * 0.2] },
+  flame: { n: 9, col: 0xffa020, v: () => [(Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.15, -0.35 - Math.random() * 0.3] },
+  sparkle: { n: 4, col: 0xfff0a0, v: () => [0, 1, 2].map(() => (Math.random() - 0.5) * 0.6) } };
+function particles(emits, dt) {
+  for (const e of emits) {
+    const k = PK[e.kind]; pMat.color.setHex(k.col);
+    const o = model.root.position;
+    for (let n = 0; n < k.n && pCount < PN; n++, pCount++) {
+      pPos.set([e.at[0] + o.x, (Math.random() - 0.5) * 0.02 + o.y, G - e.at[1] + o.z], pCount * 3); pVel.set(k.v(), pCount * 3); pLife[pCount] = 0.5 + Math.random() * 0.5;
+    }
+  }
+  let w = 0;
+  for (let r = 0; r < pCount; r++) {
+    pLife[r] -= dt; if (pLife[r] <= 0) continue;
+    for (let a = 0; a < 3; a++) { pPos[w * 3 + a] = pPos[r * 3 + a] + pVel[r * 3 + a] * dt; pVel[w * 3 + a] = pVel[r * 3 + a]; }
+    pLife[w++] = pLife[r];
+  }
+  pCount = w; pGeo.setDrawRange(0, pCount); pGeo.attributes.position.needsUpdate = true;
+}
+function useCharacter(key) {
+  if (model) wrap.remove(model.root);
+  model = models[key] = models[key] || buildChar3D(THREE, texture, CH[key]);
+  wrap.add(model.root); pCount = 0;
+  const sh = CH[key].shadow || [0.6, 0.26]; charShadow.scale.set(sh[0], sh[1], 1);
+}
+function animateCharacter(t, rise) {
+  const e = Math.min(1, rise), pop = e < 1 ? 1 - Math.pow(1 - e, 3) * Math.cos(e * 9) : 1;      // springy pop-up from the paper
+  wrap.position.set(0.5 - 0.5 * SC, 0.5, 0); wrap.scale.set(SC, SC, SC * Math.max(0.02, pop));
+  const tap = model.ch.tap.reduce((m, a) => Math.max(m, a.dur), 0), p = (t - tapAt) / tap;
+  const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+  particles(animateChar(model, t, p >= 0 && p < 1 ? p : -1), dt);
+}
+function tapCharacter() { if (mode === 'lantern' || !wrap.visible) return; tapAt = performance.now(); SFX[CH[mode].sound](); }
+
+let mode = 'lantern';
+function setMode(m) {
+  mode = CH[m] ? m : 'lantern';
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  $('#print').href = mode === 'lantern' ? 'lantern-sheet.html' : 'sheet.html?c=' + mode;
+  $('#charName').textContent = mode === 'lantern' ? '🏮 Vesak Lantern' : CH[mode].emoji + ' ' + CH[mode].name;
+  if (mode !== 'lantern') useCharacter(mode);
+  if (!source) defaultTexture(); texture.needsUpdate = true; updateTails(); foundAt = performance.now(); tapAt = -1e9;
+}
+function showModel(on) {
+  lantern.visible = shadow.visible = on && mode === 'lantern';
+  wrap.visible = charShadow.visible = on && mode !== 'lantern';
+}
+function animateModel(t, rise) { mode === 'lantern' ? animate(t, rise) : animateCharacter(t, rise); }
+function aliveText() { return mode === 'lantern' ? '✨ Your lantern is alive!' : CH[mode].emoji + ' ' + CH[mode].alive; }
+
+function setPose(P, W, H) {
+  const up = P.r3[2] > 0 ? -1 : 1, c3 = P.r3.map(v => v * up);   // OpenCV camera (y down, z forward) -> Three.js camera (y up, z back)
+  anchor.matrix.set(
+    P.r1[0], P.r2[0], c3[0], P.t[0],
+    -P.r1[1], -P.r2[1], -c3[1], -P.t[1],
+    -P.r1[2], -P.r2[2], -c3[2], -P.t[2],
+    0, 0, 0, 1);
+  const n = 0.01, fr = 100;
+  camera.projectionMatrix.set(
+    2 * P.f / W, 0, 1 - 2 * P.cx / W, 0,
+    0, 2 * P.f / H, 2 * P.cy / H - 1, 0,
+    0, 0, -(fr + n) / (fr - n), -2 * fr * n / (fr - n),
+    0, 0, -1, 0);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
+
+function animate(t, rise) {
+  const e = 1 - Math.pow(1 - Math.min(1, rise), 3);                 // ease-out rise from the paper
+  lantern.position.set(HC[0], HC[1], A * e + Math.sin(t / 900) * 0.012);
+  lantern.scale.setScalar(0.25 + 0.75 * e);
+  body.rotation.z = t / 1400;
+  mat.color.setScalar(1 + Math.sin(t / 380) * 0.12);
+  glow.material.opacity = 0.75 + Math.sin(t / 380) * 0.25;
+  tails.forEach((m, i) => { m.rotation.x = Math.sin(t / 450 + i) * 0.25; m.rotation.y = Math.cos(t / 520 + i * 2) * 0.2; });
+  for (let i = 0; i < SP; i++) {
+    const s = spSeed[i], ph = (t / 3000 + s) % 1, a = s * 40 + t / 2000;
+    spPos.set([Math.cos(a) * (0.12 + s * 0.1), Math.sin(a) * (0.12 + s * 0.1), -0.25 + ph * 0.6], i * 3);
+  }
+  sparkles.geometry.attributes.position.needsUpdate = true;
+  sparkles.material.opacity = e;
+}
+function updateTails() { if (mode === 'lantern') panelColours().forEach((c, i) => tails[i].material.color.copy(c)); $('#texView').getContext('2d').drawImage(tex, 0, 0, 256, 256); }
+
+// ===== main loop
+function loop(t) {
+  const r = bg.getBoundingClientRect(), W = Math.round(r.width * devicePixelRatio), H = Math.round(r.height * devicePixelRatio);
+  if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; renderer.setSize(r.width, r.height, false); }
+  g.clearRect(0, 0, W, H);
+  frameNo++;
+
+  if (!source) {                                     // preview: virtual paper + lantern
+    const P = previewPose(t, W, H);
+    const sq = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => project(P, x, y, 0));
+    g.beginPath(); sq.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.closePath(); g.fillStyle = '#FFFDF7'; g.fill(); g.strokeStyle = '#111'; g.lineWidth = 8; g.stroke();
+    // texture onto the virtual paper (2 triangles via affine transforms is enough for a preview)
+    g.save(); g.clip();
+    const [a, b, , d] = sq; g.setTransform(b[0] - a[0], b[1] - a[1], d[0] - a[0], d[1] - a[1], a[0], a[1]); g.drawImage(tex, 0, 0, 1, 1); g.restore();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    setPose(P, W, H); animateModel(t, (t - foundAt) / 1200); showModel(true);
+    renderer.render(scene, camera);
+    return requestAnimationFrame(loop);
+  }
+
+  const sw = source.videoWidth || source.naturalWidth, sh = source.videoHeight || source.naturalHeight;
+  if (!sw) return requestAnimationFrame(loop);
+  const s = Math.max(W / sw, H / sh), ox = (W - sw * s) / 2, oy = (H - sh * s) / 2;
+  g.drawImage(source, ox, oy, sw * s, sh * s);
+
+  const found = detect(source, sw, sh);
+  if (found) {
+    if (lost > 8) foundAt = t;                         // newly found: play the rise animation
+    corners = corners && lost < 5 ? corners.map((c, i) => [c[0] * 0.5 + found[i][0] * 0.5, c[1] * 0.5 + found[i][1] * 0.5]) : found;
+    lost = 0;
+    if (frameNo % 4 === 0 || t - foundAt < 100) { if (extract(source, sw, sh, corners)) { texture.needsUpdate = true; updateTails(); } }
+  } else lost++;
+
+  const tracked = corners && lost < 8;
+  showModel(!!tracked);
+  if (tracked) {
+    const Hm = homography(corners.map(([x, y]) => [x * s + ox, y * s + oy]));
+    setPose(poseFromH(Hm, sw * s * 0.8, W / 2, H / 2), W, H);
+    animateModel(t, (t - foundAt) / 1200);
+    setStatus(aliveText());
+  } else setStatus('🔍 Show the whole black border');
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+let lastStatus = '';
+function setStatus(s) { if (s !== lastStatus) { $('#status').textContent = s; lastStatus = s; } }
+
+$('#start').onclick = async () => {
+  try { await backCamera(cam); source = cam; corners = null; lost = 99; $('#start').classList.add('hidden'); }
+  catch (e) { cameraError(e); }
+};
+$('#file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image(); img.onload = () => { source = img; corners = null; lost = 99; };
+  img.src = URL.createObjectURL(f); e.target.value = '';
+};
+$('#modes').innerHTML = [['lantern', '🏮', 'Vesak Lantern'], ...CHARS.map(c => [c.key, c.emoji, c.name])]
+  .map(([k, e, n]) => `<button data-m="${k}" title="${n}">${e}</button>`).join('');
+document.querySelectorAll('#modes button').forEach(b => (b.onclick = () => setMode(b.dataset.m)));
+$('#gl').onpointerdown = tapCharacter;
+$('#shuffle').onclick = () => { if (!source) { defaultTexture(); texture.needsUpdate = true; updateTails(); } };
+setMode(new URLSearchParams(location.search).get('sheet') || 'lantern');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

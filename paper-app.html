@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Paper App Inventor</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  main { display: grid; grid-template-columns: 170px 1fr 240px; gap: 16px; padding: 16px; height: calc(100% - 70px); background: #E8F6F5 }
+  .list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto }
+  .thumb { flex: none; position: relative; border-radius: 14px; overflow: hidden; border: 3px solid transparent; background: #fff; cursor: pointer }
+  .thumb.on { border-color: var(--teal) }
+  .thumb img { width: 100%; display: block; aspect-ratio: 9/16; object-fit: cover }
+  .thumb b { position: absolute; left: 6px; top: 6px; background: var(--navy); color: #fff; border-radius: 10px; padding: 0 8px; font-size: 13px }
+  .add { flex: none; border: 3px dashed #9FD8D4; border-radius: 14px; aspect-ratio: 9/16; display: grid; place-items: center; color: var(--teal); font-weight: 700; text-align: center; cursor: pointer }
+  .edit { display: grid; place-items: center; position: relative; height: 100% }
+  .phone { position: relative; height: 100%; aspect-ratio: 9/16; max-width: 100%; background: #fff; border-radius: 26px; overflow: hidden; border: 8px solid var(--navy); touch-action: none }
+  .phone img { width: 100%; height: 100%; object-fit: cover; pointer-events: none }
+  .hot { position: absolute; border: 3px dashed var(--teal); background: rgba(0,178,169,.22); border-radius: 8px; color: var(--navy); font-size: 12px; font-weight: 700; display: grid; place-items: center }
+  .hot i { position: absolute; right: -10px; top: -10px; width: 24px; height: 24px; border-radius: 50%; background: var(--red); color: #fff; font-style: normal; display: grid; place-items: center }
+  .test .hot { border: 0; background: transparent; color: transparent } .test .hot i { display: none }
+  .pick { position: absolute; inset: 0; background: rgba(0,35,76,.6); display: grid; place-items: center; z-index: 5 }
+  .pick div { background: #fff; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 240px }
+  aside { display: flex; flex-direction: column; gap: 12px }
+  .ideas span { display: inline-block; margin: 3px 3px 0 0 }
+  #testbar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 9 }
+  body.testing .top, body.testing .list, body.testing aside { visibility: hidden }
+  body.testing main { grid-template-columns: 0 1fr 0 }
+</style>
+</head>
+<body>
+<div class="top">
+  <button class="back" onclick="location.href='index.html'">←</button>
+  <div class="no" style="background:var(--teal)">19</div>
+  <div><h1>Paper App Inventor</h1><div class="tag">Sketch your screens on paper. Make them clickable.</div></div>
+  <img src="img/quantum-plus.png" alt="Quantum+">
+</div>
+<main>
+  <div class="list" id="list"></div>
+  <div class="edit"><div class="phone" id="phone"><div class="hint" style="padding:30px;text-align:center" id="ph">Add a screen photo →<br>on the left</div></div></div>
+  <aside>
+    <p class="hint"><b>1.</b> Sketch 3 phone screens on paper cards.<br><b>2.</b> Tap <b>+ Screen</b> and take a photo of each.<br>
+      <b>3.</b> Drag a box over a button and choose where it goes.<br><b>4.</b> Tap <b>Test the app</b>.</p>
+    <div class="ideas"><span class="pill">🚌 Bus times</span><span class="pill">🌾 Paddy help</span><span class="pill">📚 Find tuition</span><span class="pill">🛺 Fair tuk-tuk fare</span></div>
+    <button class="btn" id="test" style="background:var(--teal);margin-top:auto">▶ Test the app</button>
+    <button class="btn light" id="clear">🗑 New app</button>
+  </aside>
+</main>
+<button class="btn hidden" id="testbar" style="background:var(--red)">✕ Stop testing</button>
+<input id="file" type="file" accept="image/*" capture="environment" hidden>
+<script src="common.js"></script>
+<script>
+// screens: [{src, hot: [{x, y, w, h, to}]}]  (x,y,w,h are 0..1 of the screen)
+const screens = [];
+let cur = -1, testing = false;
+const phone = $('#phone');
+
+function renderList() {
+  const l = $('#list'); l.innerHTML = '';
+  screens.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'thumb' + (i === cur ? ' on' : '');
+    d.innerHTML = `<img src="${s.src}"><b>${i + 1}</b>`; d.onclick = () => { cur = i; render(); }; l.appendChild(d);
+  });
+  if (screens.length < 6) { const a = document.createElement('div'); a.className = 'add'; a.innerHTML = '📷<br>+ Screen'; a.onclick = () => $('#file').click(); l.appendChild(a); }
+}
+
+function render() {
+  renderList();
+  phone.innerHTML = '';
+  if (cur < 0) { phone.innerHTML = '<div class="hint" style="padding:30px;text-align:center">Add a screen photo →<br>on the left</div>'; return; }
+  const s = screens[cur], img = new Image(); img.src = s.src; phone.appendChild(img);
+  s.hot.forEach((h, i) => {
+    const d = document.createElement('div'); d.className = 'hot';
+    Object.assign(d.style, { left: h.x * 100 + '%', top: h.y * 100 + '%', width: h.w * 100 + '%', height: h.h * 100 + '%' });
+    d.innerHTML = `→ ${h.to + 1}<i>✕</i>`;
+    d.querySelector('i').onpointerdown = e => { e.stopPropagation(); s.hot.splice(i, 1); render(); };
+    phone.appendChild(d);
+  });
+}
+
+$('#file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { screens.push({ src: r.result, hot: [] }); cur = screens.length - 1; render(); };
+  r.readAsDataURL(f); e.target.value = '';
+};
+
+// drag a box = a button
+let box = null, p0 = null;
+const rel = e => { const r = phone.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+phone.onpointerdown = e => {
+  if (cur < 0) return;
+  if (testing) return tapTest(rel(e));
+  p0 = rel(e); box = document.createElement('div'); box.className = 'hot'; phone.appendChild(box);
+};
+phone.onpointermove = e => {
+  if (!box) return;
+  const p = rel(e), x = Math.min(p0[0], p[0]), y = Math.min(p0[1], p[1]);
+  Object.assign(box.style, { left: x * 100 + '%', top: y * 100 + '%', width: Math.abs(p[0] - p0[0]) * 100 + '%', height: Math.abs(p[1] - p0[1]) * 100 + '%' });
+  box.r = { x, y, w: Math.abs(p[0] - p0[0]), h: Math.abs(p[1] - p0[1]) };
+};
+phone.onpointerup = () => {
+  if (!box) return;
+  const r = box.r; box.remove(); box = null;
+  if (!r || r.w < 0.05 || r.h < 0.03) return;
+  if (screens.length < 2) return toast('Add another screen first, so the button can go there');
+  pickTarget(to => { screens[cur].hot.push({ ...r, to }); render(); });
+};
+
+function pickTarget(done) {
+  const o = document.createElement('div'); o.className = 'pick';
+  o.innerHTML = '<div><b>This button goes to…</b></div>';
+  screens.forEach((s, i) => {
+    if (i === cur) return;
+    const b = document.createElement('button'); b.className = 'btn light'; b.textContent = 'Screen ' + (i + 1);
+    b.onclick = () => { o.remove(); done(i); }; o.firstChild.appendChild(b);
+  });
+  const c = document.createElement('button'); c.className = 'btn'; c.style.background = 'var(--red)'; c.textContent = 'Cancel';
+  c.onclick = () => o.remove(); o.firstChild.appendChild(c);
+  document.querySelector('.edit').appendChild(o);
+}
+
+function tapTest([x, y]) {
+  const h = screens[cur].hot.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+  if (h) { cur = h.to; render(); } else toast('No button there. Is that confusing for users?', 1500);
+}
+
+$('#test').onclick = () => {
+  if (!screens.length) return toast('Add your screens first');
+  testing = true; cur = 0; document.body.classList.add('testing'); phone.classList.add('test'); $('#testbar').classList.remove('hidden'); render();
+};
+$('#testbar').onclick = () => { testing = false; document.body.classList.remove('testing'); phone.classList.remove('test'); $('#testbar').classList.add('hidden'); render(); };
+$('#clear').onclick = () => { screens.length = 0; cur = -1; render(); };
+render();
+</script>
+</body>
+</html>

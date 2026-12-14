@@ -1,0 +1,54 @@
+# Quantum+ Make-it apps (projects 16-20)
+
+These are 5 simple tablet apps for the Quantum+ hands-on session. In each one, 2 students make something real (paper, clay or sound), and the tablet brings it to life.
+They use plain HTML and JavaScript, so there is nothing to install or build.
+
+| # | App | Students make | The tablet |
+|---|-----|---------------|------------|
+| 16 | `draw-game.html` | A maze on paper (black walls, red lava, blue water, green goal) | Reads the photo and turns it into a playable level |
+| 17 | `code-tuktuk.html` | Code (no typing): tap blocks ▶ Forward, ↰↱ Turn, 🔁 Repeat, 📯 Honk, 🚦 Wait for green | Drives a tuk-tuk through 10 Colombo levels (passengers, a cow, traffic lights, Lotus Tower). Shows the block that failed so students can debug. Gives 1-3 stars for short code. Level progress is saved on the tablet; 🔄 New players resets it |
+| 18 | `colour-life.html` | A coloured lantern sheet or Perahera elephant sheet (print `lantern-sheet.html` / `elephant-sheet.html`) | LIVE colouring-to-3D AR (like WebAR-Coloring): tracks the black border (AR.js-style square marker), unwarps the paper into a texture with white balance, and wraps the student's actual colouring and patterns onto an animated Three.js lantern standing on the real paper (it rises, glows, spins, the tails sway, sparkles float). The Quiver-style elephant character uses `elephant-shape.js`, which holds ONE shape for both the printed outline and the 3D model. The model walks, flaps its ears and swings its tail, and when tapped it raises its trunk and trumpets. Choose 🏮 / 🐘 in the app, or open `colour-life.html?sheet=elephant`. |
+| 19 | `paper-app.html` | 3 phone screens sketched on paper | Uses the photos and tap areas to make a clickable app prototype |
+| 20 | `beat-board.html` | A beat on the printed grid (`beat-sheet.html`): colour boxes for thammattama, rabana, bell and clap | Scans the paper (same border tracking, `ar-core.js`), reads which boxes are coloured and plays the loop live with a glowing playhead on the real paper. Tempo + Lo-fi/Baila/Hype presets; lock the beat; tap boxes on screen to fix them |
+
+`index.html` is the home screen that links to all 5 apps.
+
+## Print pack (A4)
+The two ready PDFs are in `print/`:
+- **`Quantum+_Make-it_STUDENT-SHEETS_Black-and-White.pdf`** (14 pages, print in black and white): every sheet students draw or colour on.
+  - 16: level sheet;
+  - 17: nothing (everything is on the tablet);
+  - 18: lantern + 10 characters;
+  - 19: phone screens;
+  - 20: beat sheet.
+  - No words appear inside any black frame.
+- **`Quantum+_Make-it_GUIDE_Colour.pdf`** (6 pages, print in colour): a volunteer set-up page plus one station card per app.
+
+To rebuild them, open `print-pack.html?set=sheets` or `print-pack.html?set=guide` and print (headless Chrome `--print-to-pdf` works).
+
+## Privacy
+- The camera only points at paper and clay models.
+- Nothing is uploaded: photos, recordings and videos stay in the browser, and only a saved file leaves the tablet.
+
+## Put it on the tablets
+The camera and microphone only work over **https**, so host the folder online once:
+
+1. **GitHub Pages:** push this folder to a repository, then go to Settings → Pages → Deploy from branch.
+   **Netlify Drop:** or drag the folder onto app.netlify.com/drop.
+2. On each Android tablet, open the link in **Chrome**, then choose ⋮ → **Add to Home screen**.
+3. Open each app once while on WiFi. After that the files are cached (`sw.js`) and the apps work offline.
+
+## Test on a computer
+```
+python -m http.server 8765
+```
+Then open http://localhost:8765. Browsers treat localhost as secure, so the camera works there.
+
+## Libraries
+- `vendor/three.min.js`: Three.js r128 (MIT). It is kept locally so the app works offline.
+
+## Notes
+- **Draw-Your-Game:** use thick markers on white paper. Take the photo from straight above, so the paper fills the photo. The **Try a sample level** button works without a camera.
+- **Colour-to-Life:** the hexagon layout in `colour-life.html` (centre 0.5, 0.45; radius 0.33) must match `lantern-sheet.html`.
+- **Beat Board:** use dark or bright markers; pale yellow is hard to read. If a box is misread, tap it on the small grid to fix it (this locks the beat).
+- **Saved videos:** they are .mp4 where Chrome supports it, and .webm otherwise.
