@@ -13,6 +13,8 @@ They use plain HTML and JavaScript, so there is nothing to install or build.
 
 `index.html` is the home screen that links to all 5 apps.
 
+**Spin & Make (`spin.html`):** visitors pick who they are (Kids, Students, Family, Grandparents, Teachers, Quick visit) and spin a wheel. It lands on one of the apps and shows a task written for that group, with a Go button. A finished task earns a stamp in the maker passport, and 5 stamps make a Quantum+ Master Maker. The wheel prefers apps the team has not done yet. Volunteers can close a busy station so the wheel skips it. Tasks live in `TASKS` inside `spin.html`.
+
 ## Print pack (A4)
 The two ready PDFs are in `print/`:
 - **`Quantum+_Make-it_STUDENT-SHEETS_Black-and-White.pdf`** (14 pages, print in black and white): every sheet students draw or colour on.

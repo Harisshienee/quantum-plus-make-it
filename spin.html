@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Spin & Make</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00234C">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { background: #FFF8EC }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 18px 40px; display: flex; flex-direction: column; gap: 16px; align-items: center }
+  .step { font-weight: 700; font-size: 15px; color: var(--orange); letter-spacing: 1px; text-transform: uppercase; align-self: flex-start }
+  .who { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; width: 100% }
+  .who button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border-radius: 18px; background: #fff; border: 3px solid transparent; font-weight: 600; color: var(--navy) }
+  .who button i { font-style: normal; font-size: 34px }
+  .who button small { font-size: 12px; color: var(--ink); font-weight: 400 }
+  .who button.on { border-color: var(--orange); background: #FFF0DC }
+  .stage { position: relative; width: min(86vw, 440px); aspect-ratio: 1 }
+  .stage canvas { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 14px 40px rgba(0,35,76,.25); transition: transform 4.2s cubic-bezier(.12,.7,.1,1) }
+  .pin { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 0; height: 0; border: 20px solid transparent; border-top: 34px solid var(--navy); border-bottom: 0; z-index: 2; filter: drop-shadow(0 3px 2px rgba(0,0,0,.3)) }
+  .hub { position: absolute; inset: 0; margin: auto; width: 28%; height: 28%; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; font-size: clamp(16px, 4.5vw, 22px); box-shadow: 0 0 0 6px #fff; z-index: 2 }
+  .hub:disabled { opacity: 1; background: #5F6B7A }
+  .passport { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center }
+  .stamp { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: #fff; border: 3px dashed #D5DCE4; filter: grayscale(1); opacity: .5 }
+  .stamp.got { border-style: solid; filter: none; opacity: 1; transform: rotate(-8deg) }
+  .open { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center }
+  .open button { padding: 6px 12px; border-radius: 16px; background: #fff; font-size: 13px; font-weight: 600; color: var(--navy) }
+  .open button.off { opacity: .35; text-decoration: line-through }
+  .modal { position: fixed; inset: 0; background: rgba(0,35,76,.55); display: grid; place-items: center; z-index: 30; padding: 16px }
+  .task { background: #fff; border-radius: 26px; padding: 22px; max-width: 520px; width: 100%; display: flex; flex-direction: column; gap: 14px; animation: pop .35s ease-out }
+  .task .head { display: flex; gap: 14px; align-items: center }
+  .task .ic { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 32px }
+  .task h2 { font-size: 20px; line-height: 1.2 } .task .tag { font-size: 13px; color: var(--ink) }
+  .task p { font-size: 19px; line-height: 1.4; font-weight: 600; background: #FFF8EC; border-radius: 16px; padding: 14px }
+  .task .btn { flex: 1 }
+  @keyframes pop { from { transform: scale(.7); opacity: 0 } }
+  .confetti { position: fixed; top: -40px; font-size: 28px; z-index: 40; pointer-events: none; animation: fall 2.6s linear forwards }
+  @keyframes fall { to { transform: translateY(110vh) rotate(540deg) } }
+</style>
+</head>
+<body>
+<div class="top">
+  <button class="back" onclick="location.href='index.html'">←</button>
+  <div class="no" style="background:var(--orange)">🎡</div>
+  <div><h1>Spin & Make</h1><div class="tag">Pick who you are, spin, and do the task</div></div>
+  <img src="img/quantum-plus.png" alt="Quantum+">
+</div>
+
+<div class="wrap">
+  <div class="step">1 · Who is playing?</div>
+  <div class="who" id="who"></div>
+
+  <div class="step">2 · Spin the wheel</div>
+  <div class="stage">
+    <div class="pin"></div>
+    <canvas id="wheel" width="880" height="880"></canvas>
+    <button class="hub" id="spin">SPIN</button>
+  </div>
+
+  <div class="step">Your maker passport</div>
+  <div class="passport" id="passport"></div>
+  <button class="btn light" id="reset">🔄 New players</button>
+
+  <div class="hint" style="margin-top:10px">Volunteers: tap a station to close it while it is busy.</div>
+  <div class="open" id="open"></div>
+</div>
+
+<script src="common.js"></script>
+<script>
+const APPS = [
+  { key: 'draw', no: 16, name: 'Draw-Your-Game', emoji: '🎮', color: '#0084C0', href: 'draw-game.html' },
+  { key: 'tuk', no: 17, name: 'Code-a-Tuk-Tuk', emoji: '🛺', color: '#FF7A00', href: 'code-tuktuk.html' },
+  { key: 'colour', no: 18, name: 'Colour-to-Life AR', emoji: '🏮', color: '#E8467C', href: 'colour-life.html' },
+  { key: 'paper', no: 19, name: 'Paper App Inventor', emoji: '📱', color: '#00B2A9', href: 'paper-app.html' },
+  { key: 'beat', no: 20, name: 'Paper Beat Board', emoji: '🥁', color: '#6EBE20', href: 'beat-board.html' },
+];
+const WHO = [
+  { key: 'kids', emoji: '🧒', name: 'Kids', sub: 'age 5-9' },
+  { key: 'teens', emoji: '🧑‍🎓', name: 'Students', sub: 'age 10-18' },
+  { key: 'family', emoji: '👨‍👩‍👧', name: 'Family', sub: 'parent + child' },
+  { key: 'elders', emoji: '👵', name: 'Grandparents', sub: 'with a young maker' },
+  { key: 'teachers', emoji: '🍎', name: 'Teachers', sub: 'try it for class' },
+  { key: 'guests', emoji: '⭐', name: 'Quick visit', sub: '2 minutes only' },
+];
+// One task list per app and per group of visitors
+const TASKS = {
+  draw: {
+    kids: ['Draw a maze with 3 blue water puddles. Can you reach the green goal without getting wet?', 'Draw your house as a maze! Black walls, and your bed is the green goal.'],
+    teens: ['Make a maze so hard that the next team needs more than 3 tries. Use at least 4 red lava traps.', 'Speedrun: draw a maze, then beat it in under 20 seconds.'],
+    family: ['The grown-up draws the walls, the kid adds lava and water. Then swap who plays!', 'Draw a maze shaped like the first letter of your family name.'],
+    elders: ['Draw the streets where you grew up as a maze. The green goal is your old home. Tell the story while you draw!'],
+    teachers: ['Draw a maze with only ONE right path. Ask your partner: how did you find it? That is an algorithm.'],
+    guests: ['1-minute maze: 5 black lines, 1 red lava, 1 green goal. Snap it and play!'],
+  },
+  tuk: {
+    kids: ['Finish levels 1 and 2. Honk 📯 when you win!', 'Help the tuk-tuk pick up the passenger in level 3.'],
+    teens: ['Get 3 ⭐ on level 4 (Zig-zag stairs) using 🔁 Repeat.', 'Beat level 10 with the fewest blocks you can.'],
+    family: ['The kid taps the blocks. The grown-up may only say "left" or "right". Finish level 3!', 'Take turns: each person adds ONE block. Finish level 5 together.'],
+    elders: ['Drive around the Lotus Tower (level 5). Tell your partner about a tuk-tuk ride you remember.', 'Stop for the cow in level 6, then honk! 🐄'],
+    teachers: ['Solve level 9 without 🔁, then with it. How many blocks did the loop save?', 'Put a wrong block in level 7 on purpose. See how the app shows the broken block: that is debugging.'],
+    guests: ['Finish level 1 in under a minute.'],
+  },
+  colour: {
+    kids: ['Colour Raja the elephant in your favourite colours and make him trumpet! 🐘', 'Colour the lantern with 3 colours, then watch it fly.'],
+    teens: ['Give a character a pattern (stripes, spots or zig-zags) and record a 10-second AR video.', 'Colour a character in totally wrong colours (a pink T-Rex?) and film it.'],
+    family: ['Each person colours half of the same sheet. Can the others guess who did which side?', 'Colour a Vesak lantern together and make it glow.'],
+    elders: ['Colour a Perahera elephant the way it is dressed in Kandy. Tell the story of the Perahera.'],
+    teachers: ['Find the black corner square and the 4 small squares on the sheet. How does the tablet use them?'],
+    guests: ['Colour only the outline in 2 colours (2 minutes) and see it come alive.'],
+  },
+  paper: {
+    kids: ['Draw 3 screens: a door, a room, a treasure. Tapping the door opens the room!'],
+    teens: ['Design an app that fixes a real problem at your school. 3 screens, every button must work.', 'Make a mini game: the wrong button goes to a "Game over" screen.'],
+    family: ['Make a "Family dinner" app: Home → pick a food → "Order ready!"'],
+    elders: ['Design the app you wish you had: big buttons only, 3 screens.', 'Make a "Call my grandchild" app with one giant button.'],
+    teachers: ['Sketch a quiz app: a question screen, a "Right!" screen and a "Try again" screen. Test it on someone.'],
+    guests: ['Sketch a 3-screen welcome app for this event.'],
+  },
+  beat: {
+    kids: ['Colour only the clap row. Can you clap along? 👏', 'Make a beat where the bell rings 4 times.'],
+    teens: ['Use the Hype preset and make a beat that gets the next team dancing.', 'Copy the rhythm of a song you know with the 4 instruments.'],
+    family: ['Each person owns one row of the grid. Play it together!'],
+    elders: ['Make a traditional thammattama rhythm and teach it to your partner.'],
+    teachers: ['Colour every 2nd box in one row. What changes when you double the tempo?'],
+    guests: ['Colour any 8 boxes. Pick Baila and enjoy!'],
+  },
+};
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('spin-' + k); return v ? JSON.parse(v) : d } catch { return d } },
+  set(k, v) { try { localStorage.setItem('spin-' + k, JSON.stringify(v)) } catch {} },
+};
+let who = store.get('who', 'kids');
+let closed = store.get('closed', []);
+let stamps = store.get('stamps', []);
+let rot = 0, spinning = false, current = null;
+
+const wheel = $('#wheel'), g = wheel.getContext('2d');
+const openApps = () => APPS.filter(a => !closed.includes(a.key));
+
+function drawWheel() {
+  const list = openApps(), W = wheel.width, r = W / 2, seg = 2 * Math.PI / list.length;
+  g.clearRect(0, 0, W, W);
+  list.forEach((a, i) => {
+    const s = -Math.PI / 2 + i * seg;
+    g.beginPath(); g.moveTo(r, r); g.arc(r, r, r - 6, s, s + seg); g.closePath();
+    g.fillStyle = a.color; g.fill(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
+    g.save(); g.translate(r, r); g.rotate(s + seg / 2);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '96px sans-serif'; g.fillText(a.emoji, r * 0.68, 0);
+    g.fillStyle = '#fff'; g.font = '700 34px Poppins, sans-serif'; g.fillText(a.no, r * 0.46, 0);
+    g.restore();
+  });
+}
+
+function renderWho() {
+  $('#who').innerHTML = WHO.map(w => `<button class="${w.key === who ? 'on' : ''}" data-k="${w.key}"><i>${w.emoji}</i>${w.name}<small>${w.sub}</small></button>`).join('');
+  $('#who').querySelectorAll('button').forEach(b => (b.onclick = () => { who = b.dataset.k; store.set('who', who); renderWho(); }));
+}
+function renderPassport() {
+  $('#passport').innerHTML = APPS.map(a => `<div class="stamp ${stamps.includes(a.key) ? 'got' : ''}" style="border-color:${a.color}" title="${a.name}">${a.emoji}</div>`).join('');
+}
+function renderOpen() {
+  $('#open').innerHTML = APPS.map(a => `<button class="${closed.includes(a.key) ? 'off' : ''}" data-k="${a.key}">${a.emoji} ${a.no}</button>`).join('');
+  $('#open').querySelectorAll('button').forEach(b => (b.onclick = () => {
+    const k = b.dataset.k;
+    if (closed.includes(k)) closed = closed.filter(x => x !== k);
+    else if (openApps().length > 1) closed.push(k);
+    else return toast('At least one station must stay open');
+    store.set('closed', closed); renderOpen(); drawWheel();
+  }));
+}
+
+// ----- sound (tick while spinning, fanfare at the end)
+let ac;
+function beep(f, t = 0, d = 0.06, v = 0.15) {
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  const o = ac.createOscillator(), gn = ac.createGain(), at = ac.currentTime + t;
+  o.frequency.value = f; o.type = 'triangle'; gn.gain.setValueAtTime(v, at); gn.gain.exponentialRampToValueAtTime(0.001, at + d);
+  o.connect(gn).connect(ac.destination); o.start(at); o.stop(at + d);
+}
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, i * 0.12, 0.25, 0.2));
+
+function spin() {
+  if (spinning) return;
+  const list = openApps(), seg = 360 / list.length;
+  // prefer stations this team has not stamped yet
+  const fresh = list.filter(a => !stamps.includes(a.key)), pool = fresh.length ? fresh : list;
+  const pick = pool[Math.floor(Math.random() * pool.length)], i = list.indexOf(pick);
+  const centre = (i + 0.5) * seg + (Math.random() - 0.5) * seg * 0.6;
+  rot += 360 * 5 + ((360 - centre - (rot % 360)) % 360 + 360) % 360;
+  spinning = true; $('#spin').disabled = true;
+  wheel.style.transform = `rotate(${rot}deg)`;
+  let last = -1;
+  (function tick() {
+    if (!spinning) return;
+    const m = new DOMMatrix(getComputedStyle(wheel).transform);
+    const a = ((Math.atan2(m.b, m.a) * 180 / Math.PI) + 360) % 360, s = Math.floor(a / seg);
+    if (s !== last) { last = s; beep(900, 0, 0.03, 0.08); }
+    requestAnimationFrame(tick);
+  })();
+  setTimeout(() => { spinning = false; $('#spin').disabled = false; fanfare(); showTask(pick); }, 4300);
+}
+
+function showTask(app, avoid) {
+  const tasks = TASKS[app.key][who], w = WHO.find(x => x.key === who);
+  let t = tasks[Math.floor(Math.random() * tasks.length)];
+  if (tasks.length > 1 && t === avoid) t = tasks.find(x => x !== avoid);
+  current = { app, t };
+  closeTask();
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="task">
+    <div class="head"><div class="ic" style="background:${app.color}">${app.emoji}</div>
+      <div><h2>${app.no} · ${app.name}</h2><div class="tag">${w.emoji} Task for ${w.name}</div></div></div>
+    <p>${t}</p>
+    <div class="row"><a class="btn big" style="background:${app.color};text-decoration:none" href="${app.href}">Go ▶</a></div>
+    <div class="row">
+      ${tasks.length > 1 ? '<button class="btn light" id="other">🎲 Other task</button>' : ''}
+      <button class="btn" style="background:var(--green)" id="did">✓ We did it!</button>
+    </div>
+    <button class="btn light" id="later">Close</button></div>`;
+  document.body.appendChild(m);
+  m.onclick = e => { if (e.target === m) closeTask(); };
+  $('#later').onclick = closeTask;
+  if ($('#other')) $('#other').onclick = () => showTask(app, t);
+  $('#did').onclick = () => done(app);
+}
+function closeTask() { document.querySelectorAll('.modal').forEach(m => m.remove()); }
+
+function done(app) {
+  closeTask();
+  if (!stamps.includes(app.key)) { stamps.push(app.key); store.set('stamps', stamps); }
+  renderPassport(); fanfare();
+  if (stamps.length === APPS.length) { confetti(); toast('🏆 All 5 stamps! You are a Quantum+ Master Maker!', 5000); }
+  else toast(`${app.emoji} Stamp collected! ${APPS.length - stamps.length} to go. Spin again!`, 3000);
+}
+function confetti() {
+  for (let i = 0; i < 40; i++) {
+    const c = document.createElement('div'); c.className = 'confetti';
+    c.textContent = ['🎉', '⭐', '🏮', '🥁', '🛺', '✨'][i % 6];
+    c.style.left = Math.random() * 100 + 'vw'; c.style.animationDelay = Math.random() * 1.2 + 's';
+    document.body.appendChild(c); setTimeout(() => c.remove(), 4200);
+  }
+}
+
+$('#spin').onclick = spin;
+$('#reset').onclick = () => { stamps = []; store.set('stamps', stamps); renderPassport(); toast('Passport cleared for the next team'); };
+renderWho(); renderPassport(); renderOpen(); drawWheel();
+document.fonts && document.fonts.ready.then(drawWheel);
+</script>
+</body>
+</html>
