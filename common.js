@@ -29,3 +29,15 @@ function download(blob, name) {
 
 // Offline cache
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+
+// "More" sheet on phones: the ⋯ button opens it, tapping outside or ✕ closes it
+document.addEventListener('DOMContentLoaded', () => {
+  const back = document.createElement('div'); back.className = 'sheet-backdrop'; document.body.appendChild(back);
+  const close = () => { document.querySelectorAll('.dock-more.open').forEach(m => m.classList.remove('open')); back.classList.remove('open'); };
+  document.querySelectorAll('.dock-more').forEach(m => {
+    const t = m.querySelector('.sheet-title');
+    if (t && !t.querySelector('button')) { const x = document.createElement('button'); x.textContent = '✕'; x.className = 'btn light'; x.style.minHeight = '40px'; x.onclick = close; t.appendChild(x); }
+  });
+  document.querySelectorAll('.more-btn').forEach(b => (b.onclick = () => { b.closest('.dock').querySelector('.dock-more').classList.add('open'); back.classList.add('open'); }));
+  back.onclick = close;
+});

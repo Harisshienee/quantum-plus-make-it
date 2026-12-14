@@ -1,5 +1,5 @@
 // Offline cache: network first (so updates arrive), cached copy when there is no internet
-const CACHE = 'qp-make-it-v9';
+const CACHE = 'qp-make-it-v10';
 const FILES = ['./', 'index.html', 'style.css', 'common.js', 'manifest.json', 'img/quantum-plus.png', 'vendor/three.min.js',
   'draw-game.html', 'code-tuktuk.html', 'colour-life.html', 'lantern-sheet.html', 'sheet.html', 'print-pack.html', 'lantern-art.js', 'sheet-marks.js', 'vendor/qrcode.min.js', 'sheets.html', 'characters.js', 'paper-app.html', 'beat-board.html', 'beat-sheet.html', 'beat-grid.js', 'ar-core.js'];
 

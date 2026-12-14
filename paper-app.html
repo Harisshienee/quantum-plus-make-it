@@ -27,6 +27,17 @@
   #testbar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 9 }
   body.testing .top, body.testing .list, body.testing aside { visibility: hidden }
   body.testing main { grid-template-columns: 0 1fr 0 }
+
+  main { grid-template-columns: 1fr 170px 240px !important }
+  .dock .dock-main { margin-top: auto } .ideas .pill { margin: 3px 3px 0 0 }
+  #addScreen { display: none }
+  @media (max-width: 820px) {
+    .list { flex: none; flex-direction: row; overflow-x: auto; height: 96px; order: 2 }
+    .thumb, .add { width: 54px; flex: none } .add { aspect-ratio: auto; height: 90px; font-size: 13px }
+    .edit { order: 1 } .dock { order: 3 }
+    .phone { border-width: 6px; border-radius: 20px }
+    #addScreen { display: inline-flex } .list .add { display: none }
+  }
 </style>
 </head>
 <body>
@@ -37,14 +48,18 @@
   <img src="img/quantum-plus.png" alt="Quantum+">
 </div>
 <main>
+  <div class="edit"><div class="phone" id="phone"><div class="hint" style="padding:30px;text-align:center" id="ph">Tap <b>📷 + Screen</b><br>to add your first screen</div></div></div>
   <div class="list" id="list"></div>
-  <div class="edit"><div class="phone" id="phone"><div class="hint" style="padding:30px;text-align:center" id="ph">Add a screen photo →<br>on the left</div></div></div>
-  <aside>
-    <p class="hint"><b>1.</b> Sketch 3 phone screens on paper cards.<br><b>2.</b> Tap <b>+ Screen</b> and take a photo of each.<br>
-      <b>3.</b> Drag a box over a button and choose where it goes.<br><b>4.</b> Tap <b>Test the app</b>.</p>
-    <div class="ideas"><span class="pill">🚌 Bus times</span><span class="pill">🌾 Paddy help</span><span class="pill">📚 Find tuition</span><span class="pill">🛺 Fair tuk-tuk fare</span></div>
-    <button class="btn" id="test" style="background:var(--teal);margin-top:auto">▶ Test the app</button>
-    <button class="btn light" id="clear">🗑 New app</button>
+  <aside class="dock">
+    <div class="dock-main"><button class="btn big" id="addScreen" style="background:var(--blue)">📷 + Screen</button><button class="btn big" id="test" style="background:var(--teal)">▶ Test</button><button class="more-btn" aria-label="More">⋯</button></div>
+    <p class="tip1">1 📷 photo each screen · 2 👆 drag a box over a button · 3 ▶ Test</p>
+    <div class="dock-more">
+      <b class="sheet-title">Help &amp; ideas</b>
+      <p class="hint"><b>1.</b> Sketch 3 phone screens on paper.<br><b>2.</b> Tap <b>+ Screen</b> and take a photo of each.<br>
+        <b>3.</b> Drag a box over a button and choose where it goes.<br><b>4.</b> Tap <b>Test the app</b>.</p>
+      <div class="ideas"><span class="pill">🚌 Bus times</span><span class="pill">🌾 Paddy help</span><span class="pill">📚 Find tuition</span><span class="pill">🛺 Fair tuk-tuk fare</span></div>
+      <button class="btn light" id="clear">🗑 New app</button>
+    </div>
   </aside>
 </main>
 <button class="btn hidden" id="testbar" style="background:var(--red)">✕ Stop testing</button>
@@ -68,7 +83,7 @@ function renderList() {
 function render() {
   renderList();
   phone.innerHTML = '';
-  if (cur < 0) { phone.innerHTML = '<div class="hint" style="padding:30px;text-align:center">Add a screen photo →<br>on the left</div>'; return; }
+  if (cur < 0) { phone.innerHTML = '<div class="hint" style="padding:30px;text-align:center">Tap <b>📷 + Screen</b><br>to add your first screen</div>'; return; }
   const s = screens[cur], img = new Image(); img.src = s.src; phone.appendChild(img);
   s.hot.forEach((h, i) => {
     const d = document.createElement('div'); d.className = 'hot';
@@ -132,6 +147,7 @@ $('#test').onclick = () => {
 };
 $('#testbar').onclick = () => { testing = false; document.body.classList.remove('testing'); phone.classList.remove('test'); $('#testbar').classList.add('hidden'); render(); };
 $('#clear').onclick = () => { screens.length = 0; cur = -1; render(); };
+$('#addScreen').onclick = () => $('#file').click();
 render();
 </script>
 </body>

@@ -24,9 +24,6 @@
   .edit { display: flex; gap: 6px; align-items: center } .edit button { flex: 1; height: 42px; border-radius: 12px; background: var(--chip); font-size: 18px; font-weight: 700 }
   .edit b { min-width: 34px; text-align: center; font-size: 18px }
   .pal { display: flex; flex-direction: column; gap: 8px }
-  .pal button { height: 56px; border-radius: 14px; color: #fff; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; padding: 0 12px }
-  .pal button:disabled { background: #D5DCE4 !important; color: #8A97A8 }
-  .runrow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto }
   .modal { position: fixed; inset: 0; background: rgba(0,35,76,.55); display: grid; place-items: center; z-index: 20 }
   .modal .box { background: #fff; border-radius: 24px; padding: 26px; width: min(640px, 92vw); text-align: center }
   .stars { font-size: 46px; letter-spacing: 6px; margin: 6px 0 }
@@ -34,6 +31,23 @@
   .levels button { aspect-ratio: 1; border-radius: 16px; background: var(--chip); font-weight: 700; font-size: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px }
   .levels button small { font-size: 12px } .levels button.done { background: #DDF6D2 } .levels button:disabled { opacity: .35 }
   @keyframes shake { 25% { transform: translateX(-5px) } 75% { transform: translateX(5px) } }
+
+  .pal .blocks { display: flex; flex-direction: column; gap: 8px }
+  .pal .blocks button { height: 46px; border-radius: 14px; color: #fff; font-weight: 700; font-size: 15px; text-align: left; padding: 0 12px }
+  .pal .blocks button:disabled { background: #D5DCE4 !important; color: #8A97A8 }
+  .pal .dock-main { margin-top: auto }
+  @media (max-width: 820px) {
+    .mapbox { flex: 1 1 40% !important; min-height: 180px }
+    .codep { flex: 0 1 30%; min-height: 110px; padding: 8px 10px }
+    #prog { flex-direction: row; flex-wrap: wrap; align-content: flex-start }
+    #prog .loop { flex-basis: 100% }
+    .blk { padding: 7px 10px; font-size: 13px }
+    .pal { flex: none; padding: 8px; background: transparent }
+    .pal .blocks { flex-direction: row; overflow-x: auto; padding-bottom: 2px }
+    .pal .blocks button { flex: none; height: 46px; font-size: 13px }
+    #msg { font-size: 13px; padding: 7px 10px }
+    #turn { display: none !important } #levelsBtn { min-height: 40px !important; padding: 0 12px }
+  }
 </style>
 </head>
 <body>
@@ -47,26 +61,28 @@
 </div>
 <main>
   <div class="mapbox"><canvas id="map"></canvas><div id="msg"></div></div>
-  <div class="panel">
+  <div class="panel codep">
     <div class="ptitle"><span>🧩 Your code</span><span id="count" style="color:var(--ink);font-weight:600">0 blocks</span></div>
     <div id="prog"></div>
     <div class="edit hidden" id="edit"><button id="less">−</button><b id="num">1</b><button id="more">+</button><button id="up">▲</button><button id="down">▼</button><button id="del" style="background:#FDE2E2">🗑</button></div>
-    <div class="runrow">
-      <button class="btn" id="run" style="background:var(--green)">▶ Run</button>
-      <button class="btn light" id="stop">⏹ Reset</button>
-      <button class="btn light" id="clear">🗑 Clear</button>
-      <button class="btn light" id="speed">🐢 Slow</button>
-    </div>
   </div>
-  <div class="panel pal" id="pal">
-    <div class="ptitle">Blocks</div>
-    <button data-op="fwd" style="background:#0084C0">▶ Forward</button>
-    <button data-op="left" style="background:#00B2A9">↰ Turn left</button>
-    <button data-op="right" style="background:#00B2A9">↱ Turn right</button>
-    <button data-op="rep" style="background:#7C5CF2">🔁 Repeat</button>
-    <button data-op="honk" style="background:#FF7A00">📯 Honk</button>
-    <button data-op="wait" style="background:#E5484D">🚦 Wait for green</button>
-    <p class="hint" id="tip" style="margin-top:auto"></p>
+  <div class="panel pal dock" id="pal">
+    <div class="ptitle wide-only">Blocks</div>
+    <div class="blocks">
+      <button data-op="fwd" style="background:#0084C0">▶ Forward</button>
+      <button data-op="left" style="background:#00B2A9">↰ Left</button>
+      <button data-op="right" style="background:#00B2A9">↱ Right</button>
+      <button data-op="rep" style="background:#7C5CF2">🔁 Repeat</button>
+      <button data-op="honk" style="background:#FF7A00">📯 Honk</button>
+      <button data-op="wait" style="background:#E5484D">🚦 Wait green</button>
+    </div>
+    <div class="dock-main"><button class="btn big" id="run" style="background:var(--green)">▶ Run</button><button class="more-btn" aria-label="More">⋯</button></div>
+    <div class="dock-more">
+      <b class="sheet-title">More</b>
+      <div class="row"><button class="btn light" id="stop" style="flex:1">⏹ Reset</button><button class="btn light" id="clear" style="flex:1">🗑 Clear</button></div>
+      <div class="row"><button class="btn light" id="speed" style="flex:1">🐢 Slow</button><button class="btn light" id="levels2" style="flex:1">🗺 Levels</button></div>
+      <p class="hint" id="tip"></p>
+    </div>
   </div>
 </main>
 <div class="modal hidden" id="modal"><div class="box" id="mbox"></div></div>
@@ -235,7 +251,7 @@ $('#more').onclick = () => { if (sel && sel.n < (sel.op === 'rep' ? 9 : 5)) { se
 $('#del').onclick = () => { if (!sel || running) return; const p = findParent(sel.id); p.splice(p.indexOf(sel), 1); if (target === sel) target = null; sel = null; renderProg(); };
 $('#up').onclick = () => move(-1); $('#down').onclick = () => move(1);
 function move(d) { if (!sel || running) return; const p = findParent(sel.id), i = p.indexOf(sel), j = i + d; if (j < 0 || j >= p.length) return; [p[i], p[j]] = [p[j], p[i]]; renderProg(); }
-document.querySelectorAll('#pal button').forEach(b => (b.onclick = () => add(b.dataset.op)));
+document.querySelectorAll('#pal .blocks button').forEach(b => (b.onclick = () => add(b.dataset.op)));
 
 // ===== running the code
 const STOP = Symbol('stop'), FAIL = Symbol('fail');
@@ -313,7 +329,7 @@ function setLevel(i) {
   $('#lvlName').textContent = `Level ${i + 1} of ${LEVELS.length} · ${L.name}`;
   $('#turn').textContent = i % 2 ? '👤 B codes · A checks' : '👤 A codes · B checks';
   $('#tip').textContent = '💡 ' + L.tip;
-  document.querySelectorAll('#pal button').forEach(b => (b.disabled = UNLOCK[b.dataset.op] > i));
+  document.querySelectorAll('#pal .blocks button').forEach(b => (b.disabled = UNLOCK[b.dataset.op] > i));
   const nu = Object.entries(UNLOCK).filter(([, v]) => v === i && i > 0).map(([k]) => BLOCK[k][0]);
   say(nu.length ? '✨ New block: ' + nu.join(', ') : L.name);
 }
@@ -330,7 +346,7 @@ $('#run').onclick = run;
 $('#stop').onclick = () => { stopFlag = true; mark(null, 'run'); mark(null, 'err'); setTimeout(() => { running = false; $('#run').disabled = false; loadWorld(); say('Reset. Change your code and ▶ Run again.'); }, 50); };
 $('#clear').onclick = () => { if (running) return; prog = []; target = null; sel = null; renderProg(); loadWorld(); say(''); };
 $('#speed').onclick = () => { fast = !fast; $('#speed').textContent = fast ? '🐇 Fast' : '🐢 Slow'; };
-$('#levelsBtn').onclick = showLevels;
+$('#levelsBtn').onclick = showLevels; $('#levels2').onclick = () => { document.querySelector('.sheet-backdrop')?.click(); showLevels(); };
 setLevel(0); requestAnimationFrame(draw);
 </script>
 </body>
