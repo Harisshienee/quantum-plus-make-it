@@ -61,7 +61,7 @@ Each sheet also has a QR code to the app, printed outside the frame.
 - `vendor/qrcode.min.js`: qrcode-generator 1.4.4 (MIT), used for the QR codes in the print pack.
 
 ## Notes
-- **Draw-Your-Game:** use thick markers on white paper. Take the photo from straight above, so the paper fills the photo. The **Try a sample level** button works without a camera.
+- **Draw-Your-Game:** use thick markers on white paper. The photo can be taken at an angle, sideways or upside down: the app finds the black frame (or, on plain paper, the paper itself), shows 4 corner dots to check or drag, straightens the sheet, and turns it so the grey start arrow is top-left. Uneven light and shadows are evened out. If the start is in the wrong corner, use **⟳ Turn level**; **🖼 My drawing** shows the photo under the game. The **Try a sample level** button works without a camera.
 - **Colour-to-Life:** the hexagon layout in `colour-life.html` (centre 0.5, 0.45; radius 0.33) must match `lantern-sheet.html`.
 - **Beat Board:** use dark or bright markers; pale yellow is hard to read. If a box is misread, tap it on the small grid to fix it (this locks the beat).
 - **Saved videos:** they are .mp4 where Chrome supports it, and .webm otherwise.

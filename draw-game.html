@@ -19,12 +19,18 @@
   .time { font-size: 32px; font-weight: 700; color: var(--blue) }
   #thumb { width: 100%; border-radius: 12px; border: 1px solid #E6ECF2 }
 
-  .hud { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px }
+  .hud { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px }
   .steps3 { display: flex; gap: 22px; justify-content: center; color: #fff; font-weight: 700; font-size: 16px }
   .steps3 span { display: flex; flex-direction: column; align-items: center; gap: 6px } .steps3 i { font-style: normal; font-size: 46px }
   .keys { display: flex; gap: 14px; justify-content: center; margin-top: 22px; color: #B9C6D8; font-size: 14px; flex-wrap: wrap }
   .keys span { display: flex; align-items: center; gap: 6px } .keys i { width: 16px; height: 16px; border-radius: 4px; display: inline-block }
   .pad { margin-top: auto }
+  /* check the corners: the photo with 4 dots to drag onto the corners of the frame */
+  .fix { position: absolute; inset: 0; background: #111A28; z-index: 3 }
+  .fix canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none }
+  .fix .bar { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 0 12px }
+  .fix .tip { position: absolute; left: 12px; right: 12px; top: 12px; text-align: center }
+  .fix .tip .pill { background: rgba(255,255,255,.92) }
   @media (max-width: 820px) {
     .dock { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px }
     .dock .pad { grid-row: 1; grid-column: 1; margin: 0; grid-template-columns: repeat(3, 50px); gap: 5px }
@@ -49,6 +55,11 @@
     </div>
     <canvas id="cv" class="hidden"></canvas>
     <div class="hud"><span class="pill">⏱ <span id="t">0.0</span> s</span><span class="pill" id="msg">Ready</span></div>
+    <div class="fix hidden" id="fix">
+      <canvas id="fixCv"></canvas>
+      <div class="tip"><span class="pill" id="fixTip"></span></div>
+      <div class="bar"><button class="btn light" id="retake">📷 Retake</button><button class="btn big" style="background:var(--green)" id="usePhoto">✓ Play this level</button></div>
+    </div>
   </div>
   <aside class="dock">
     <div class="dock-main">
@@ -63,11 +74,13 @@
     <div class="dock-more">
       <b class="sheet-title">More</b>
       <button class="btn light" id="sample">🧪 Try a sample level</button>
+      <div class="row"><button class="btn light" id="turn" style="flex:1">⟳ Turn level</button><button class="btn light" id="ghost" style="flex:1">🖼 My drawing</button></div>
+      <button class="btn light" id="refix">📐 Fix the corners</button>
       <div class="legend">
         <div><i style="background:#7FA8D8"></i>Wall</div><div><i style="background:var(--red)"></i>Lava: back to start</div>
         <div><i style="background:var(--blue)"></i>Water: +3 seconds</div><div><i style="background:var(--green)"></i>Goal</div>
       </div>
-      <img id="thumb" class="hidden" alt="your paper">
+      <img id="thumb" class="hidden" alt="your paper, straightened">
     </div>
   </aside>
 </main>
@@ -75,9 +88,10 @@
 <script src="ar-core.js"></script>
 <script>
 // 0 empty, 1 wall, 2 lava, 3 water, 4 goal
-const COLS = 24;
-let grid = null, rows = 0, start = null, pos = null, t0 = 0, timer = null, penalty = 0, done = false;
-const cv = $('#cv'), ctx = cv.getContext('2d');
+let cols = 24, grid = null, rows = 0, start = null, pos = null, t0 = 0, timer = null, penalty = 0, done = false;
+let photo = null, corners = null, framed = false, paperImg = null, showPaper = false;
+let cs = 0, face = [1, 0], goalAt = null, flash = null, splash = [];
+const cv = $('#cv'), ctx = cv.getContext('2d'), fixCv = $('#fixCv'), fx = fixCv.getContext('2d');
 
 function rgb2hsv(r, g, b) {
   r /= 255; g /= 255; b /= 255;
@@ -87,42 +101,160 @@ function rgb2hsv(r, g, b) {
   return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx];
 }
 
-// Read the photo: each grid cell becomes wall / lava / water / goal / empty by its colours
-// If the photo shows the printed level sheet, find its thick black frame and straighten the inside.
-// Text and the colour key printed outside the frame are then ignored. Plain paper still works (whole photo).
-function insideFrame(img) {
-  const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height, crn = detect(img, sw, sh);
-  if (!crn) return img;
+// ===== 1. find the sheet in the photo, from any angle
+// Printed level sheet: the thick black frame (detect in ar-core.js).
+// Plain paper: the biggest bright blob (Otsu threshold between paper and table).
+function findPaper(img, sw, sh) {
+  const W = 200, H = Math.round(W * sh / sw), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+  const px = x.getImageData(0, 0, W, H).data, N = W * H, gray = new Uint8Array(N), hist = new Array(256).fill(0);
+  for (let i = 0; i < N; i++) { gray[i] = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10; hist[gray[i]]++; }
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sB = 0, wB = 0, thr = 128, bestV = 0;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue; const wF = N - wB; if (!wF) break;
+    sB += t * hist[t]; const v = wB * wF * (sB / wB - (sum - sB) / wF) ** 2;
+    if (v > bestV) { bestV = v; thr = t; }
+  }
+  const lab = new Int32Array(N), stack = new Int32Array(N); let best = null, nl = 0;
+  for (let s = 0; s < N; s++) {
+    if (lab[s] || gray[s] <= thr) continue;
+    nl++; let top = 0, cnt = 0; stack[top++] = s; lab[s] = nl;
+    while (top) {
+      const p = stack[--top], xx = p % W; cnt++;
+      for (const q of [xx > 0 ? p - 1 : -1, xx < W - 1 ? p + 1 : -1, p - W, p + W])
+        if (q >= 0 && q < N && !lab[q] && gray[q] > thr) { lab[q] = nl; stack[top++] = q; }
+    }
+    if (!best || cnt > best.cnt) best = { cnt, l: nl };
+  }
+  if (!best || best.cnt < N * 0.15 || best.cnt > N * 0.97) return null;
+  return quadOf(lab, best.l, W, sw / W);
+}
+
+function openFix(img) {
+  photo = img;
+  const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
+  corners = detect(img, sw, sh); framed = !!corners;
+  if (!corners) corners = findPaper(img, sw, sh);
+  if (!corners) corners = [[0.05 * sw, 0.05 * sh], [0.95 * sw, 0.05 * sh], [0.95 * sw, 0.95 * sh], [0.05 * sw, 0.95 * sh]];
+  $('#fixTip').textContent = framed ? '✓ Frame found. Check the 4 dots, then play!' : 'Drag the 4 dots onto the corners of your drawing';
+  $('#empty').classList.add('hidden'); $('#fix').classList.remove('hidden');
+  drawFix();
+}
+
+// the photo fitted into the stage, with the 4 corner dots
+let view = null, dragI = -1;
+function drawFix() {
+  if (!photo || $('#fix').classList.contains('hidden')) return;
+  const b = fixCv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  fixCv.width = b.width * dpr; fixCv.height = b.height * dpr;
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const sw = photo.naturalWidth || photo.width, sh = photo.naturalHeight || photo.height;
+  const f = Math.min((b.width - 40) / sw, (b.height - 150) / sh), ox = (b.width - sw * f) / 2, oy = 60 + (b.height - 150 - sh * f) / 2;
+  view = { f, ox, oy };
+  fx.clearRect(0, 0, b.width, b.height);
+  fx.drawImage(photo, ox, oy, sw * f, sh * f);
+  const P = corners.map(([x, y]) => [ox + x * f, oy + y * f]);
+  // dim everything outside the sheet
+  fx.beginPath(); fx.rect(0, 0, b.width, b.height); fx.moveTo(...P[0]); P.slice(1).forEach(p => fx.lineTo(...p)); fx.closePath();
+  fx.fillStyle = 'rgba(0,0,0,.5)'; fx.fill('evenodd');
+  fx.beginPath(); fx.moveTo(...P[0]); P.slice(1).forEach(p => fx.lineTo(...p)); fx.closePath();
+  fx.lineWidth = 3; fx.strokeStyle = '#6EBE20'; fx.stroke();
+  P.forEach((p, i) => {
+    fx.beginPath(); fx.arc(p[0], p[1], dragI === i ? 22 : 16, 0, 7);
+    fx.fillStyle = 'rgba(110,190,32,.35)'; fx.fill(); fx.lineWidth = 4; fx.strokeStyle = '#fff'; fx.stroke();
+  });
+}
+fixCv.onpointerdown = e => {
+  if (!view) return;
+  const b = fixCv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  let best = 60; dragI = -1;
+  corners.forEach(([cx, cy], i) => { const d = Math.hypot(view.ox + cx * view.f - x, view.oy + cy * view.f - y); if (d < best) { best = d; dragI = i; } });
+  if (dragI >= 0) fixCv.setPointerCapture(e.pointerId);
+  drawFix();
+};
+fixCv.onpointermove = e => {
+  if (dragI < 0) return;
+  const b = fixCv.getBoundingClientRect(), sw = photo.naturalWidth || photo.width, sh = photo.naturalHeight || photo.height;
+  corners[dragI] = [Math.max(0, Math.min(sw, (e.clientX - b.left - view.ox) / view.f)), Math.max(0, Math.min(sh, (e.clientY - b.top - view.oy) / view.f))];
+  drawFix();
+};
+fixCv.onpointerup = fixCv.onpointercancel = () => { dragI = -1; drawFix(); };
+
+// ===== 2. straighten: map the 4 corners to a flat, top-down picture
+function straighten(img, crn, framed) {
+  const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
   const k = Math.min(1, 1600 / sw), FW = Math.round(sw * k), FH = Math.round(sh * k), fc = document.createElement('canvas');
-  fc.width = FW; fc.height = FH; const fx = fc.getContext('2d', { willReadFrequently: true }); fx.drawImage(img, 0, 0, FW, FH);
-  const d = fx.getImageData(0, 0, FW, FH).data, H = homography(crn.map(p => [p[0] * k, p[1] * k]));
-  const N = 600, out = document.createElement('canvas'); out.width = out.height = N;
-  const ox = out.getContext('2d'), od = ox.createImageData(N, N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const [px, py] = mapH(H, 0.06 + 0.88 * (x + 0.5) / N, 0.06 + 0.88 * (y + 0.5) / N), i = ((py | 0) * FW + (px | 0)) * 4, o = (y * N + x) * 4;
+  fc.width = FW; fc.height = FH; const fcx = fc.getContext('2d', { willReadFrequently: true }); fcx.drawImage(img, 0, 0, FW, FH);
+  const d = fcx.getImageData(0, 0, FW, FH).data, H = homography(crn.map(p => [p[0] * k, p[1] * k]));
+  // printed sheet: read only inside the frame (the dot grid spans 0.06..0.94). Plain paper: keep its own shape
+  const a = framed ? 0.06 : 0.02, span = 1 - 2 * a, dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const ratio = framed ? 1 : (dist(crn[0], crn[3]) + dist(crn[1], crn[2])) / (dist(crn[0], crn[1]) + dist(crn[3], crn[2]));
+  const NW = 600, NH = Math.round(NW * Math.max(0.5, Math.min(2, ratio)));
+  const out = document.createElement('canvas'); out.width = NW; out.height = NH;
+  const ox = out.getContext('2d'), od = ox.createImageData(NW, NH);
+  for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) {
+    const [px, py] = mapH(H, a + span * (x + 0.5) / NW, a + span * (y + 0.5) / NH), i = ((py | 0) * FW + (px | 0)) * 4, o = (y * NW + x) * 4;
     const ok = px >= 0 && py >= 0 && px < FW && py < FH;
     od.data[o] = ok ? d[i] : 255; od.data[o + 1] = ok ? d[i + 1] : 255; od.data[o + 2] = ok ? d[i + 2] : 255; od.data[o + 3] = 255;
   }
   ox.putImageData(od, 0, 0);
-  return out;
+  return framed ? rotate(out, (4 - Math.max(0, arrowCorner(out))) % 4) : out;
 }
 
-function readPaper(photo) {
-  const img = insideFrame(photo);
-  rows = Math.max(8, Math.round(COLS * img.height / img.width));
-  const S = 12, w = COLS * S, h = rows * S, c = document.createElement('canvas');
+// turn a canvas clockwise by quarter turns
+function rotate(c, t) {
+  t = ((t % 4) + 4) % 4; if (!t) return c;
+  const o = document.createElement('canvas'); o.width = t % 2 ? c.height : c.width; o.height = t % 2 ? c.width : c.height;
+  const x = o.getContext('2d'); x.translate(o.width / 2, o.height / 2); x.rotate(t * Math.PI / 2); x.drawImage(c, -c.width / 2, -c.height / 2);
+  return o;
+}
+
+// the grey start arrow is printed in the top-left corner: find which corner it is in now (0 TL, 1 TR, 2 BR, 3 BL; -1 not sure)
+function arrowCorner(c) {
+  const N = c.width, P = Math.round(N * 0.075), x = c.getContext('2d', { willReadFrequently: true });
+  const all = x.getImageData(0, 0, N, N).data, vs = [];
+  for (let i = 0; i < all.length; i += 16) vs.push(Math.max(all[i], all[i + 1], all[i + 2]) / 255);
+  const paper = vs.sort((a, b) => a - b)[Math.floor(vs.length * 0.8)];
+  const n = [[0, 0], [N - P, 0], [N - P, N - P], [0, N - P]].map(([ox, oy]) => {
+    const d = x.getImageData(ox, oy, P, P).data; let k = 0;
+    for (let i = 0; i < d.length; i += 4) { const [, s, v] = rgb2hsv(d[i], d[i + 1], d[i + 2]); if (s < 0.25 && v > paper * 0.3 && v < paper * 0.8) k++; }
+    return k;
+  });
+  const best = n.indexOf(Math.max(...n)), rest = Math.max(...n.filter((_, i) => i !== best));
+  return n[best] > P * P * 0.06 && n[best] > rest * 2.5 ? best : -1;
+}
+
+// ===== 3. read the straightened paper: each grid cell becomes wall / lava / water / goal / empty
+function readPaper(img) {
+  paperImg = img;
+  $('#thumb').src = img.toDataURL('image/jpeg', 0.8); $('#thumb').classList.remove('hidden');
+  cols = 24; rows = Math.max(8, Math.round(cols * img.height / img.width));
+  const S = 12, w = cols * S, h = rows * S, c = document.createElement('canvas');
   c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(img, 0, 0, w, h);
   const px = x.getImageData(0, 0, w, h).data;
-  const vals = [];
-  for (let i = 0; i < px.length; i += 4) vals.push(rgb2hsv(px[i], px[i + 1], px[i + 2])[2]);
-  const paper = vals.slice().sort((a, b) => a - b)[Math.floor(vals.length * 0.8)];   // bright paper level
+  // paper brightness per block of 4x4 cells, so shadows from a tilted tablet do not turn into walls
+  const B = 4, br = Math.ceil(rows / B), bc = Math.ceil(cols / B), level = [];
+  for (let r = 0; r < br; r++) for (let k = 0; k < bc; k++) {
+    const vs = [];
+    for (let y = r * B * S; y < Math.min(h, (r + 1) * B * S); y += 2) for (let xx = k * B * S; xx < Math.min(w, (k + 1) * B * S); xx += 2) {
+      const i = (y * w + xx) * 4; vs.push(Math.max(px[i], px[i + 1], px[i + 2]) / 255);
+    }
+    level.push(vs.sort((a, b) => a - b)[Math.floor(vs.length * 0.8)]);
+  }
+  // a block full of ink borrows the brightest neighbour
+  const paperAt = (r, k) => {
+    let m = 0; const R = (r / B) | 0, K = (k / B) | 0;
+    for (let a = R - 1; a <= R + 1; a++) for (let b = K - 1; b <= K + 1; b++) if (a >= 0 && b >= 0 && a < br && b < bc) m = Math.max(m, level[a * bc + b]);
+    return m;
+  };
   grid = [];
   for (let r = 0; r < rows; r++) {
     const line = [];
-    for (let k = 0; k < COLS; k++) {
-      const n = [0, 0, 0, 0, 0];
+    for (let k = 0; k < cols; k++) {
+      const n = [0, 0, 0, 0, 0], paper = paperAt(r, k);
       for (let y = r * S; y < r * S + S; y++) for (let xx = k * S; xx < k * S + S; xx++) {
         const i = (y * w + xx) * 4, [hh, s, v] = rgb2hsv(px[i], px[i + 1], px[i + 2]);
         if (s > 0.35 && v > paper * 0.3) {
@@ -142,9 +274,9 @@ function readPaper(photo) {
 }
 
 function sampleLevel() {
-  rows = 16;
-  grid = Array.from({ length: rows }, (_, r) => Array.from({ length: COLS }, (_, k) =>
-    r === 0 || r === rows - 1 || k === 0 || k === COLS - 1 ? 1 : 0));
+  cols = 24; rows = 16; paperImg = null;
+  grid = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, k) =>
+    r === 0 || r === rows - 1 || k === 0 || k === cols - 1 ? 1 : 0));
   for (let r = 1; r < 11; r++) grid[r][6] = 1;
   for (let r = 5; r < rows - 1; r++) grid[r][12] = 1;
   for (let k = 12; k < 20; k++) grid[5][k] = 1;
@@ -152,23 +284,34 @@ function sampleLevel() {
   for (let r = 8; r < 12; r++) for (let k = 15; k < 18; k++) grid[r][k] = 2;
   for (let k = 2; k < 6; k++) grid[12][k] = 3;
   grid[2][21] = grid[2][22] = grid[3][21] = grid[3][22] = 4;
-  $('#thumb').classList.add('hidden');
+  $('#thumb').classList.add('hidden'); $('#fix').classList.add('hidden');
+  setup();
+}
+
+// turn the level a quarter (if the start ended up in the wrong corner)
+function turnLevel() {
+  if (!grid) return;
+  grid = Array.from({ length: cols }, (_, r) => Array.from({ length: rows }, (_, k) => grid[rows - 1 - k][r]));
+  [rows, cols] = [cols, rows];
+  if (paperImg) paperImg = rotate(paperImg, 1);
   setup();
 }
 
 function setup() {
   if (!grid.flat().includes(4)) toast('No green goal found. Draw a green square and try again.', 3500);
   start = null;
-  for (let r = 1; r < rows && !start; r++) for (let k = 1; k < COLS && !start; k++) if (grid[r][k] === 0) start = [k, r];
+  for (let r = 1; r < rows && !start; r++) for (let k = 1; k < cols && !start; k++) if (grid[r][k] === 0) start = [k, r];
   if (!start) { toast('Could not find space to start. Use thicker, separate lines.'); return; }
-  $('#empty').classList.add('hidden'); cv.classList.remove('hidden');
-  restart();
+  let gx = 0, gy = 0, gn = 0;
+  grid.forEach((line, r) => line.forEach((c, k) => { if (c === 4) { gx += k; gy += r; gn++; } }));
+  goalAt = gn ? [gx / gn, gy / gn] : null;
+  $('#empty').classList.add('hidden'); $('#fix').classList.add('hidden'); cv.classList.remove('hidden');
+  size(); restart();
 }
 
 function restart() {
-  pos = start.slice(); penalty = 0; done = false; t0 = 0;
+  pos = start.slice(); penalty = 0; done = false; t0 = 0; face = [1, 0]; flash = null; splash = [];
   clearInterval(timer); $('#t').textContent = '0.0'; $('#msg').textContent = 'Go!';
-  draw();
 }
 
 function tick() { $('#t').textContent = ((performance.now() - t0) / 1000 + penalty).toFixed(1); }
@@ -176,39 +319,81 @@ function tick() { $('#t').textContent = ((performance.now() - t0) / 1000 + penal
 function move(dx, dy) {
   if (!grid || done) return;
   if (!t0) { t0 = performance.now(); timer = setInterval(tick, 100); }
+  face = [dx, dy];
   const nx = pos[0] + dx, ny = pos[1] + dy;
-  if (nx < 0 || ny < 0 || nx >= COLS || ny >= rows || grid[ny][nx] === 1) return;
+  if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || grid[ny][nx] === 1) return;
   pos = [nx, ny];
-  const c = grid[ny][nx];
-  if (c === 2) { $('#msg').textContent = '🔥 Lava! Back to start'; pos = start.slice(); }
-  else if (c === 3) { penalty += 3; $('#msg').textContent = '💦 Splash! +3 s'; }
-  else if (c === 4) { done = true; clearInterval(timer); tick(); $('#msg').textContent = '🏆 You win!'; toast('🏆 Finished in ' + $('#t').textContent + ' s. Now B: make it harder!', 3500); }
-  draw();
+  const c = grid[ny][nx], now = performance.now();
+  if (c === 2) { $('#msg').textContent = '🔥 Lava! Back to start'; flash = { col: '229,72,77', t: now }; pos = start.slice(); }
+  else if (c === 3) { penalty += 3; $('#msg').textContent = '💦 Splash! +3 s'; splash.push({ x: nx, y: ny, t: now }); }
+  else if (c === 4) { done = true; clearInterval(timer); tick(); flash = { col: '110,190,32', t: now }; $('#msg').textContent = '🏆 You win!'; toast('🏆 Finished in ' + $('#t').textContent + ' s. Now B: make it harder!', 3500); }
 }
 
-function draw() {
+// ===== 4. draw the level as a game world (animated every frame)
+function size() {
   const box = cv.parentElement.getBoundingClientRect();
-  const cs = Math.floor(Math.min((box.width - 20) / COLS, (box.height - 20) / rows));
-  cv.width = COLS * cs; cv.height = rows * cs;
-  ctx.fillStyle = '#1F2E45'; ctx.fillRect(0, 0, cv.width, cv.height);
-  const col = { 1: '#7FA8D8', 2: '#E5484D', 3: '#0084C0', 4: '#6EBE20' };
-  for (let r = 0; r < rows; r++) for (let k = 0; k < COLS; k++) {
-    const c = grid[r][k]; if (!c) continue;
-    ctx.fillStyle = col[c];
-    ctx.beginPath(); ctx.roundRect(k * cs + 1, r * cs + 1, cs - 2, cs - 2, cs * 0.25); ctx.fill();
-  }
-  ctx.fillStyle = '#FFC400';
-  ctx.beginPath(); ctx.arc((pos[0] + 0.5) * cs, (pos[1] + 0.5) * cs, cs * 0.42, 0, 7); ctx.fill();
+  cs = Math.max(4, Math.floor(Math.min((box.width - 20) / cols, (box.height - 20) / rows)));
+  cv.width = cols * cs; cv.height = rows * cs;
 }
+
+function draw(now) {
+  const W = cv.width, H = cv.height;
+  ctx.fillStyle = '#1F2E45'; ctx.fillRect(0, 0, W, H);
+  if (showPaper && paperImg) { ctx.globalAlpha = 0.35; ctx.drawImage(paperImg, 0, 0, W, H); ctx.globalAlpha = 1; }
+  ctx.fillStyle = 'rgba(255,255,255,.06)';
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) ctx.fillRect((k + 0.5) * cs - 1, (r + 0.5) * cs - 1, 2, 2);
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    const c = grid[r][k], x = k * cs, y = r * cs; if (!c) continue;
+    if (c === 1) {        // wall: a raised block
+      ctx.fillStyle = '#41618C'; ctx.beginPath(); ctx.roundRect(x + 1, y + 1, cs - 2, cs - 2, cs * 0.2); ctx.fill();
+      ctx.fillStyle = '#8FB3E0'; ctx.beginPath(); ctx.roundRect(x + 1, y + 1, cs - 2, cs * 0.72, cs * 0.2); ctx.fill();
+    } else if (c === 2) { // lava: flickering glow with bubbles
+      const s = Math.sin(now / 180 + r * 1.3 + k * 0.7);
+      ctx.fillStyle = `hsl(${8 + 8 * s},90%,${48 + 7 * s}%)`; ctx.fillRect(x, y, cs, cs);
+      const b = (now / 900 + (r * 7 + k * 3) % 10 / 10) % 1;
+      ctx.fillStyle = `rgba(255,200,0,${1 - b})`; ctx.beginPath(); ctx.arc(x + cs * (0.3 + 0.4 * ((r + k) % 2)), y + cs * (0.8 - 0.5 * b), cs * 0.12 * (1 - b) + 1, 0, 7); ctx.fill();
+    } else if (c === 3) { // water: moving waves
+      ctx.fillStyle = '#0084C0'; ctx.fillRect(x, y, cs, cs);
+      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(1, cs * 0.08); ctx.beginPath();
+      for (let i = 0; i <= 6; i++) { const xx = x + cs * i / 6, yy = y + cs * 0.5 + Math.sin(now / 300 + k * 1.7 + i) * cs * 0.12; i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }
+      ctx.stroke();
+    } else if (c === 4) { // goal: glowing
+      ctx.fillStyle = `rgba(110,190,32,${0.75 + 0.25 * Math.sin(now / 250)})`; ctx.beginPath(); ctx.roundRect(x + 1, y + 1, cs - 2, cs - 2, cs * 0.25); ctx.fill();
+    }
+  }
+  if (goalAt) {
+    ctx.font = `${Math.max(14, cs * 1.6)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🏁', (goalAt[0] + 0.5) * cs, (goalAt[1] + 0.5) * cs - Math.abs(Math.sin(now / 300)) * cs * 0.3);
+  }
+  // start marker
+  ctx.strokeStyle = 'rgba(255,196,0,.6)'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+  ctx.strokeRect(start[0] * cs + 2, start[1] * cs + 2, cs - 4, cs - 4); ctx.setLineDash([]);
+  // splashes
+  splash = splash.filter(s => now - s.t < 600);
+  splash.forEach(s => { const p = (now - s.t) / 600; ctx.strokeStyle = `rgba(255,255,255,${1 - p})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc((s.x + 0.5) * cs, (s.y + 0.5) * cs, cs * (0.3 + p), 0, 7); ctx.stroke(); });
+  // player: a yellow ball that looks where it goes
+  const px = (pos[0] + 0.5) * cs, py = (pos[1] + 0.5) * cs - Math.abs(Math.sin(now / 160)) * cs * 0.08, R = cs * 0.44;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px, (pos[1] + 0.9) * cs, R * 0.8, R * 0.25, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#FFC400'; ctx.beginPath(); ctx.arc(px, py, R, 0, 7); ctx.fill();
+  ctx.fillStyle = '#00234C';
+  for (const e of [-1, 1]) { ctx.beginPath(); ctx.arc(px + face[0] * R * 0.35 - face[1] * e * R * 0.32, py + face[1] * R * 0.35 + face[0] * e * R * 0.32 - R * 0.1, R * 0.14, 0, 7); ctx.fill(); }
+  if (flash && now - flash.t < 450) { ctx.fillStyle = `rgba(${flash.col},${0.45 * (1 - (now - flash.t) / 450)})`; ctx.fillRect(0, 0, W, H); }
+}
+(function loop(now) { if (grid && start && !cv.classList.contains('hidden')) draw(now); requestAnimationFrame(loop); })(0);
 
 $('#file').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   const img = new Image();
-  img.onload = () => { $('#thumb').src = img.src; $('#thumb').classList.remove('hidden'); readPaper(img); };
+  img.onload = () => openFix(img);
   img.src = URL.createObjectURL(f);
   e.target.value = '';
 };
+$('#usePhoto').onclick = () => readPaper(straighten(photo, corners, framed));
+$('#retake').onclick = () => $('#file').click();
+$('#refix').onclick = () => (photo ? openFix(photo) : toast('Take a photo first'));
 $('#sample').onclick = sampleLevel;
+$('#turn').onclick = turnLevel;
+$('#ghost').onclick = () => { showPaper = !showPaper; if (!paperImg) toast('Take a photo first'); };
 $('#restart').onclick = () => grid && restart();
 
 // arrow buttons: tap or hold
@@ -231,7 +416,7 @@ addEventListener('keydown', e => {
   const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
   if (m) move(...m);
 });
-addEventListener('resize', () => grid && draw());
+addEventListener('resize', () => { if (grid && start) size(); drawFix(); });
 </script>
 </body>
 </html>

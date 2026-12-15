@@ -25,8 +25,13 @@ function detect(src, sw, sh) {
     if (area > N * 0.04 && fill > 0.06 && fill < 0.6 && bw / bh > 0.35 && bw / bh < 2.8 && (!best || area > best.area)) best = { area, l: nl };
   }
   if (!best) return null;
+  return quadOf(lab, best.l, W, sw / W);
+}
+
+// 4 corners (top-left first, clockwise) of one labelled blob, in source pixels (k = source px per blob px)
+function quadOf(lab, l, W, k) {
   const pts = []; let mx = 0, my = 0;
-  for (let i = 0; i < N; i++) if (lab[i] === best.l) { const x = i % W, y = (i / W) | 0; pts.push([x, y]); mx += x; my += y; }
+  for (let i = 0; i < lab.length; i++) if (lab[i] === l) { const x = i % W, y = (i / W) | 0; pts.push([x, y]); mx += x; my += y; }
   mx /= pts.length; my /= pts.length;
   const far = f => pts.reduce((b, p) => ((p[0] - f[0]) ** 2 + (p[1] - f[1]) ** 2 > (b[0] - f[0]) ** 2 + (b[1] - f[1]) ** 2 ? p : b));
   const p1 = far([mx, my]), p2 = far(p1);
@@ -36,7 +41,6 @@ function detect(src, sw, sh) {
   let q = [p1, p3, p2, p4].sort((a, b) => Math.atan2(a[1] - my, a[0] - mx) - Math.atan2(b[1] - my, b[0] - mx));
   const tl = q.reduce((bi, p, i) => (p[0] + p[1] < q[bi][0] + q[bi][1] ? i : bi), 0);
   q = q.slice(tl).concat(q.slice(0, tl));
-  const k = sw / W;
   return q.map(([x, y]) => [(x + 0.5) * k, (y + 0.5) * k]);
 }
 
