@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Doodle AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  main { display: grid; grid-template-columns: 1fr 300px; gap: 16px; padding: 16px; height: calc(100% - 70px); background: #EEF1FC }
+  .pad { position: relative; background: #fff; border-radius: 22px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,35,76,.08) }
+  #pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair }
+  .say { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: 92%; background: var(--navy); color: #fff;
+    padding: 10px 20px; border-radius: 22px; font-weight: 600; text-align: center; pointer-events: none; transition: opacity .2s }
+  .say:empty { opacity: 0 }
+  .word { background: #fff; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px }
+  .word .em { font-size: 40px } .word small { display: block; color: var(--ink); font-size: 13px } .word b { font-size: 22px; text-transform: capitalize }
+  .timer { height: 10px; border-radius: 5px; background: var(--chip); overflow: hidden } .timer i { display: block; height: 100%; width: 100%; background: var(--orange) }
+  .guesses { display: flex; flex-direction: column; gap: 6px; background: #fff; border-radius: 20px; padding: 12px 14px }
+  .g { position: relative; border-radius: 12px; background: var(--chip); overflow: hidden; padding: 6px 10px; font-weight: 600; font-size: 15px; text-transform: capitalize }
+  .g i { position: absolute; inset: 0 auto 0 0; background: #D7DFFA; z-index: 0 } .g span { position: relative }
+  .g.hit i { background: #C8EBA8 }
+  .over { position: absolute; inset: 0; background: rgba(0,35,76,.72); display: grid; place-items: center; z-index: 5; padding: 16px }
+  .over > div { background: #fff; border-radius: 24px; padding: 24px; max-width: 560px; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 14px; max-height: 100%; overflow-y: auto }
+  .over h2 { font-size: 26px } .over .em { font-size: 64px; line-height: 1 }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px }
+  .results div { border-radius: 14px; background: var(--chip); padding: 6px; font-size: 13px; text-transform: capitalize }
+  .results img { width: 100%; aspect-ratio: 1; background: #fff; border-radius: 10px; display: block; margin-bottom: 4px }
+  .results .ok { outline: 3px solid var(--green) } .results .no { outline: 3px solid var(--red) }
+  .words span { display: inline-block; margin: 3px 3px 0 0; text-transform: capitalize }
+  .dock .dock-main { margin-top: auto }
+  @media (max-width: 820px) {
+    .pad { order: 1 } .dock { order: 2 }
+    .word { padding: 8px 12px } .word .em { font-size: 30px } .word b { font-size: 18px }
+    .guesses { flex-direction: row; padding: 0; background: none } .g { flex: 1; font-size: 13px; white-space: nowrap; text-overflow: ellipsis }
+    .over .em { font-size: 48px } .over h2 { font-size: 21px }
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <button class="back" onclick="location.href='index.html'">←</button>
+  <div class="no" style="background:var(--qp)">21</div>
+  <div><h1>Doodle AI</h1><div class="tag">You draw. The AI guesses. Can it learn your doodles?</div></div>
+  <img src="img/quantum-plus.png" alt="Quantum+">
+</div>
+<main>
+  <div class="pad">
+    <canvas id="pad"></canvas>
+    <div class="say" id="say"></div>
+    <div class="over" id="over"></div>
+  </div>
+  <aside class="dock">
+    <div class="word"><span class="em" id="wEm">✏️</span><div><small id="wNo">Get ready</small><b id="wWord">Doodle AI</b></div></div>
+    <div class="timer"><i id="bar"></i></div>
+    <div class="guesses" id="guesses"></div>
+    <div class="dock-main"><button class="btn big" id="clear" style="background:var(--qp)">🧽 Clear</button><button class="more-btn" aria-label="More">⋯</button></div>
+    <p class="tip1">Draw fast and big. The AI guesses while you draw.</p>
+    <div class="dock-more">
+      <b class="sheet-title">More</b>
+      <button class="btn light" id="skip">⏭ Skip this one</button>
+      <button class="btn light" id="voice">🔊 Voice: on</button>
+      <button class="btn light" id="restart">🔄 New game</button>
+      <p class="hint"><b>How does it know?</b> The AI is a small neural network. It learned from thousands of doodles drawn by people around the world, so it looks for the same shapes in yours. It runs on this tablet, and nothing is uploaded.</p>
+      <p class="hint"><b>It knows 40 things:</b></p>
+      <div class="words" id="words"></div>
+      <p class="hint" style="font-size:12px">Trained on the Quick, Draw! dataset by Google, CC BY 4.0.</p>
+    </div>
+  </aside>
+</main>
+<script src="common.js"></script>
+<script src="doodle-ai.js"></script>
+<script>
+const ROUNDS = 6, SECS = 20;
+const cv = $('#pad'), g = cv.getContext('2d');
+let strokes = [], cur = null, round = -1, words = [], results = [], t0 = 0, timer = 0, playing = false, lastSaid = '', voice = true, dirty = false;
+
+function fit() {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  cv.width = r.width * d; cv.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); redraw();
+}
+function redraw() {
+  g.clearRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = '#00234C'; g.lineWidth = 6; g.lineCap = g.lineJoin = 'round';
+  for (const s of strokes) { g.beginPath(); s.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); if (s.length === 1) g.lineTo(s[0][0] + .1, s[0][1]); g.stroke(); }
+}
+const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.onpointerdown = e => { if (!playing) return; cv.setPointerCapture(e.pointerId); cur = [pos(e)]; strokes.push(cur); redraw(); };
+cv.onpointermove = e => { if (!cur) return; const p = pos(e), q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 2) { cur.push(p); redraw(); dirty = true; } };
+cv.onpointerup = cv.onpointercancel = () => { if (cur) { cur = null; dirty = true; } };
+
+function speak(text) {
+  $('#say').textContent = text;
+  if (!voice || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.speak(u);
+}
+
+function showGuesses(list, target) {
+  $('#guesses').innerHTML = list.slice(0, 3).map(x =>
+    `<div class="g${x.word === target ? ' hit' : ''}"><i style="width:${Math.round(x.p * 100)}%"></i><span>${x.emoji} ${x.word}</span></div>`).join('');
+}
+
+// the AI thinks every few hundred ms while the player draws
+function think() {
+  if (!playing || !dirty) return; dirty = false;
+  const list = DoodleAI.guess(strokes), target = words[round][0], top = list[0];
+  if (!top) return;
+  showGuesses(list, target);
+  if (top.word === target) return win();
+  if (top.word !== lastSaid && top.p > 0.25) { lastSaid = top.word; speak(`I see… ${top.word}?`); }
+}
+
+function snapshot() {
+  const s = document.createElement('canvas'), k = 200 / Math.max(cv.width, cv.height); s.width = cv.width * k; s.height = cv.height * k;
+  s.getContext('2d').drawImage(cv, 0, 0, s.width, s.height); return s.toDataURL();
+}
+
+function endRound(ok, said) {
+  playing = false; clearInterval(timer);
+  results.push({ word: words[round], ok, img: snapshot(), said });
+  setTimeout(() => (round + 1 < ROUNDS ? intro() : finish()), 1800);
+}
+function win() { speak(`Oh, I know! It's ${words[round][0]}!`); toast('🎉 The AI got it!'); endRound(true); }
+function timeUp(skipped) {
+  const best = DoodleAI.guess(strokes)[0];
+  speak(skipped ? 'Okay, next one!' : `Sorry, I couldn't guess it.`);
+  endRound(false, best && best.word);
+}
+
+function intro() {
+  round++; strokes = []; redraw(); $('#guesses').innerHTML = ''; $('#say').textContent = ''; lastSaid = '';
+  const [w, em] = words[round];
+  $('#wEm').textContent = em; $('#wWord').textContent = w; $('#wNo').textContent = `Drawing ${round + 1} of ${ROUNDS}`;
+  $('#bar').style.width = '100%';
+  overlay(`<div class="em">${em}</div><small class="hint">Drawing ${round + 1} of ${ROUNDS}</small><h2>Draw: <span style="text-transform:capitalize;color:var(--orange)">${w}</span></h2>
+    <p class="hint">in under ${SECS} seconds</p><button class="btn big" id="go">✏️ Go!</button>`);
+  $('#go').onclick = start;
+}
+function start() {
+  overlay(''); playing = true; t0 = performance.now();
+  timer = setInterval(() => {
+    const left = 1 - (performance.now() - t0) / (SECS * 1000);
+    $('#bar').style.width = Math.max(0, left) * 100 + '%';
+    if (left <= 0) timeUp(); else think();
+  }, 350);
+}
+function finish() {
+  const n = results.filter(r => r.ok).length;
+  $('#wEm').textContent = '🏆'; $('#wWord').textContent = `${n} of ${ROUNDS}`; $('#wNo').textContent = 'The AI guessed';
+  overlay(`<h2>The AI guessed ${n} of your ${ROUNDS} doodles!</h2>
+    <div class="results">${results.map(r => `<div class="${r.ok ? 'ok' : 'no'}"><img src="${r.img}" alt="">${r.word[1]} ${r.word[0]}${r.ok ? ' ✓' : `<br><small class="hint">AI thought: ${r.said || '?'}</small>`}</div>`).join('')}</div>
+    <p class="hint">Why did it miss some? It only knows doodles like the ones people drew for it. Try drawing them the way most people would.</p>
+    <button class="btn big" id="again">🔄 Play again</button>`);
+  $('#again').onclick = newGame;
+  speak(`I guessed ${n} of ${ROUNDS}!`);
+}
+function overlay(html) { $('#over').innerHTML = html ? `<div>${html}</div>` : ''; $('#over').classList.toggle('hidden', !html); }
+
+function newGame() {
+  playing = false; clearInterval(timer);
+  words = [...DOODLE_WORDS].sort(() => Math.random() - .5).slice(0, ROUNDS); round = -1; results = [];
+  overlay(`<div class="em">✏️🤖</div><h2>You draw. The AI guesses.</h2>
+    <p class="hint">Draw ${ROUNDS} things, ${SECS} seconds each. Can the AI tell what they are?</p>
+    <button class="btn big" id="begin">▶ Start</button>`);
+  $('#begin').onclick = intro;
+}
+
+$('#clear').onclick = () => { strokes = []; redraw(); $('#guesses').innerHTML = ''; $('#say').textContent = ''; };
+$('#skip').onclick = () => { if (playing) timeUp(true); };
+$('#restart').onclick = newGame;
+$('#voice').onclick = () => { voice = !voice; $('#voice').textContent = `🔊 Voice: ${voice ? 'on' : 'off'}`; if (!voice) speechSynthesis.cancel(); };
+$('#words').innerHTML = DOODLE_WORDS.map(([w, e]) => `<span class="pill">${e} ${w}</span>`).join('');
+addEventListener('resize', fit);
+fit();
+overlay('<p class="hint">Loading the AI…</p>');
+DoodleAI.load().then(newGame).catch(e => { console.error(e); overlay('<p>Could not load the AI. Check the internet once, then try again.</p>'); });
+</script>
+</body>
+</html>

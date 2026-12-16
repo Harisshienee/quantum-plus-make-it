@@ -1,4 +1,4 @@
-# Quantum+ Make-it apps (projects 16-20)
+# Quantum+ Make-it apps (projects 16-21)
 
 These are 5 simple tablet apps for the Quantum+ hands-on session. In each one, 2 students make something real (paper, clay or sound), and the tablet brings it to life.
 They use plain HTML and JavaScript, so there is nothing to install or build.
@@ -10,8 +10,9 @@ They use plain HTML and JavaScript, so there is nothing to install or build.
 | 18 | `colour-life.html` | A coloured lantern sheet or Perahera elephant sheet (print `lantern-sheet.html` / `elephant-sheet.html`) | LIVE colouring-to-3D AR (like WebAR-Coloring): tracks the black border (AR.js-style square marker), unwarps the paper into a texture with white balance, and wraps the student's actual colouring and patterns onto an animated Three.js lantern standing on the real paper (it rises, glows, spins, the tails sway, sparkles float). The Quiver-style elephant character uses `elephant-shape.js`, which holds ONE shape for both the printed outline and the 3D model. The model walks, flaps its ears and swings its tail, and when tapped it raises its trunk and trumpets. Choose 🏮 / 🐘 in the app, or open `colour-life.html?sheet=elephant`. |
 | 19 | `paper-app.html` | 3 phone screens sketched on paper | Uses the photos and tap areas to make a clickable app prototype |
 | 20 | `beat-board.html` | A beat on the printed grid (`beat-sheet.html`): colour boxes for thammattama, rabana, bell and clap | Scans the paper (same border tracking, `ar-core.js`), reads which boxes are coloured and plays the loop live with a glowing playhead on the real paper. Tempo + Lo-fi/Baila/Hype presets; lock the beat; tap boxes on screen to fix them |
+| 21 | `doodle.html` | Doodles on the tablet screen (6 words, 20 seconds each) | A small neural network (`doodle-ai.js` + `doodle-model.bin`) guesses live while they draw and says its guesses out loud. It knows 40 things and runs fully offline. At the end it shows every doodle and what the AI thought |
 
-`index.html` is the home screen that links to all 5 apps.
+`index.html` is the home screen that links to all the apps.
 
 **Spin & Make (`spin.html`):** visitors pick who they are (Kids, Students, Family, Grandparents, Teachers, Quick visit) and spin a wheel. It lands on one of the apps and shows a task written for that group, with a Go button. A finished task earns a stamp in the maker passport, and 5 stamps make a Quantum+ Master Maker. The wheel prefers apps the team has not done yet. Volunteers can close a busy station so the wheel skips it. Tasks live in `TASKS` inside `spin.html`.
 
@@ -58,6 +59,7 @@ Each sheet also has a QR code to the app, printed outside the frame.
 
 ## Libraries
 - `vendor/three.min.js`: Three.js r128 (MIT). It is kept locally so the app works offline.
+- `doodle-model.bin`: trained on 14,000 drawings per word from the [Quick, Draw! dataset](https://github.com/googlecreativelab/quickdraw-dataset) by Google (CC BY 4.0). The network is our own (3 conv layers, about 100k weights) and runs in plain JS.
 - `vendor/qrcode.min.js`: qrcode-generator 1.4.4 (MIT), used for the QR codes in the print pack.
 
 ## Notes
