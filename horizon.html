@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Horizon</title>
+<meta name="theme-color" content="#000000">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box }
+  html, body { height: 100%; background: #000; overflow: hidden }
+  body { display: grid; place-items: center; font-family: Poppins, sans-serif }
+  canvas { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); display: block; cursor: none }
+  video { display: none }
+  #rec { position: fixed; right: 18px; bottom: 18px; padding: 12px 20px; border: 0; border-radius: 24px; background: #fff; color: #00234C;
+    font: 600 15px Poppins, sans-serif; cursor: pointer; opacity: 0; transition: opacity .3s; box-shadow: 0 4px 16px rgba(0,0,0,.3) }
+  body.awake #rec { opacity: 1 } body.awake canvas { cursor: default }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<video id="bg" src="media/horizon-loop.mp4" muted loop playsinline autoplay></video>
+<button id="rec">⏺ Save as video (14 s)</button>
+<script>
+// AI Horizon: Google-style loading screen over the horizon loop. Click = full screen. Loops every 14 s.
+const C = document.getElementById('c'), g = C.getContext('2d'), W = 1920, H = 1080, LOOP = 14;
+const bg = document.getElementById('bg'), logo = new Image(); logo.src = 'img/quantum-plus.png';
+const GC = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'];
+const TITLE = [['A', 0], ['I', 1], [' ', 0], ['H', 2], ['o', 0], ['r', 3], ['i', 1], ['z', 2], ['o', 0], ['n', 3]];
+const STATUS = ['Loading ideas…', 'Training the models…', 'Waking up the makers…', 'Building the future…'];
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = p => 1 - Math.pow(1 - clamp(p), 3), HY = H * 0.5;
+const fixedT = new URLSearchParams(location.search).get('t');
+let t0 = performance.now();
+
+function frame(t) {
+  // background: the horizon video, darkened so the colours pop
+  if (bg.readyState >= 2) g.drawImage(bg, 0, 0, W, H); else { g.fillStyle = '#0B1630'; g.fillRect(0, 0, W, H); }
+  const shade = g.createLinearGradient(0, 0, 0, H);
+  shade.addColorStop(0, 'rgba(0,18,45,.55)'); shade.addColorStop(0.5, 'rgba(0,18,45,.35)'); shade.addColorStop(1, 'rgba(0,18,45,.7)');
+  g.fillStyle = shade; g.fillRect(0, 0, W, H);
+
+  const out = 1 - seg(t, 11, 12.2);          // everything fades before the loop restarts
+
+  // 1. four Google dots bouncing (start and end of the loop)
+  const dotsIn = t < 4.4 ? 1 - seg(t, 3.9, 4.4) : seg(t, 12.6, 13.6);
+  if (dotsIn > 0) {
+    const spread = t < 5 ? ease(seg(t, 3, 4.2)) : 0;
+    GC.forEach((c, i) => {
+      const x = W / 2 + (i - 1.5) * 64 * (1 + spread * 14);
+      const y = HY - Math.abs(Math.sin(t * 3.2 - i * 0.45)) * 46 * (1 - spread);
+      g.globalAlpha = dotsIn; g.fillStyle = c; g.shadowColor = c; g.shadowBlur = 24;
+      g.beginPath(); g.arc(x, y, 18 * (1 - spread * 0.5), 0, 7); g.fill();
+    });
+    g.shadowBlur = 0; g.globalAlpha = 1;
+    if (t < 3) text('Loading…', W / 2, HY + 110, '400 30px Poppins', `rgba(255,255,255,${0.85 * seg(t, 0.4, 1)})`, 6);
+  }
+
+  // 2. the dots stretch into a glowing horizon line
+  const L = W * 0.86 * ease(seg(t, 3.6, 4.8));
+  if (L > 1 && out > 0) {
+    const line = g.createLinearGradient(W / 2 - L / 2, 0, W / 2 + L / 2, 0);
+    GC.forEach((c, i) => line.addColorStop(i / 3, c));
+    g.globalAlpha = out; g.fillStyle = line; g.shadowColor = '#fff'; g.shadowBlur = 30;
+    g.fillRect(W / 2 - L / 2, HY - 3, L, 6); g.shadowBlur = 0;
+    // a light running along the line
+    const run = W / 2 - L / 2 + ((t * 0.35) % 1) * L, glow = g.createRadialGradient(run, HY, 0, run, HY, 120);
+    glow.addColorStop(0, 'rgba(255,255,255,.9)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = glow; g.fillRect(run - 120, HY - 120, 240, 240); g.globalAlpha = 1;
+  }
+
+  // 3. "AI Horizon", letter by letter in Google colours, rising out of the horizon
+  if (t > 4.3 && out > 0) {
+    g.font = '700 190px Poppins'; g.textBaseline = 'alphabetic';
+    const widths = TITLE.map(([ch]) => g.measureText(ch).width), total = widths.reduce((a, b) => a + b, 0);
+    let x = W / 2 - total / 2;
+    TITLE.forEach(([ch, ci], i) => {
+      const p = ease(seg(t, 4.5 + i * 0.09, 5.2 + i * 0.09));
+      g.save(); g.beginPath(); g.rect(0, 0, W, HY - 30); g.clip();     // letters come up from behind the horizon
+      g.globalAlpha = p * out; g.fillStyle = GC[ci]; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 20;
+      g.fillText(ch, x, HY - 60 + (1 - p) * 190);
+      g.restore(); x += widths[i];
+    });
+    text('QUANTUM+ MAKE-IT  ·  BUILDATHON', W / 2, HY + 90, '600 34px Poppins', `rgba(255,255,255,${seg(t, 5.6, 6.3) * out})`, 10);
+
+    // 4. Google-style loading bar
+    const a = seg(t, 6, 6.6) * out;
+    if (a > 0) {
+      const bw = 640, bx = W / 2 - bw / 2, by = HY + 170, pct = ease(seg(t, 6.2, 10.6));
+      g.globalAlpha = a; g.fillStyle = 'rgba(255,255,255,.22)'; round(bx, by, bw, 10, 5); g.fill();
+      const fill = g.createLinearGradient(bx, 0, bx + bw, 0); GC.forEach((c, i) => fill.addColorStop(i / 3, c));
+      g.fillStyle = fill; round(bx, by, Math.max(10, bw * pct), 10, 5); g.fill();
+      g.globalAlpha = 1;
+      const msg = pct >= 1 ? 'Ready. Let’s build! 🚀' : STATUS[Math.min(STATUS.length - 1, Math.floor(pct * STATUS.length))];
+      text(`${msg}   ${Math.round(pct * 100)}%`, W / 2, by + 62, '400 28px Poppins', `rgba(255,255,255,${0.9 * a})`, 2);
+    }
+  }
+
+  // Quantum+ logo
+  if (logo.complete && logo.naturalWidth) {
+    const lh = 46, lw = lh * logo.naturalWidth / logo.naturalHeight;
+    g.fillStyle = 'rgba(255,255,255,.92)'; round(48, 44, lw + 48, lh + 30, (lh + 30) / 2); g.fill();
+    g.drawImage(logo, 72, 59, lw, lh);
+  }
+}
+
+function text(s, x, y, font, color, spacing = 0) {
+  g.font = font; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.letterSpacing = spacing + 'px'; g.fillText(s, x, y); g.letterSpacing = '0px'; g.textAlign = 'left';
+}
+function round(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+
+function loop(now) { frame(((now - t0) / 1000) % LOOP); requestAnimationFrame(loop); }
+document.fonts.load('700 190px Poppins').finally(() => {
+  if (fixedT !== null) { bg.pause(); frame(+fixedT); bg.addEventListener('seeked', () => frame(+fixedT)); bg.addEventListener('loadeddata', () => (bg.currentTime = (+fixedT) % 7)); }
+  else requestAnimationFrame(loop);
+});
+
+// click: full screen. Mouse move: show the save button for a moment
+C.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+let idle; addEventListener('mousemove', () => { document.body.classList.add('awake'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.remove('awake'), 2500); });
+
+// save one loop as a video file (records the canvas from the start of the loop)
+document.getElementById('rec').onclick = () => {
+  const btn = document.getElementById('rec');
+  const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(C.captureStream(30), { mimeType: type, videoBitsPerSecond: 12e6 }), parts = [];
+  rec.ondataavailable = e => parts.push(e.data);
+  rec.onstop = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type }));
+    a.download = 'AI-Horizon-loop.' + (type.includes('mp4') ? 'mp4' : 'webm'); a.click();
+    btn.disabled = false; btn.textContent = '⏺ Save as video (14 s)';
+  };
+  btn.disabled = true; btn.textContent = '🔴 Recording… 14 s';
+  t0 = performance.now(); bg.currentTime = 0; rec.start();
+  setTimeout(() => rec.stop(), LOOP * 1000);
+};
+</script>
+</body>
+</html>
